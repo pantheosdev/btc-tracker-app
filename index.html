@@ -21,9 +21,10 @@
   entirely in the browser: your transactions are stored only in this
   browser's local storage on this device, and nothing about them is sent
   anywhere. The only network calls are to public price feeds (CoinGecko
-  for Bitcoin, TradingView's public quote feed for the two ETFs — with
-  Yahoo Finance via public CORS proxies as a fallback — and the
-  Frankfurter/ECB feed for USD/CAD). Prices refresh while the
+  for Bitcoin, with Coinbase's public ticker as its backup; TradingView's
+  public quote feed for the two ETFs — with Yahoo Finance via public CORS
+  proxies as a fallback — and the Frankfurter/ECB feed for USD/CAD).
+  Prices refresh while the
   page is open — there is no background updating when it is closed.
 
   Weighted-average cost comes from the ledger. The fixed BTC-held figures
@@ -51,6 +52,10 @@
     --text: #e8eaf2;
     --dim: #a7acb9;
     --border: #434857;
+    /* Form field outlines: 4.0:1 on --surface, 3.3:1 on --surface-2. WCAG
+       1.4.11 asks 3:1 for the edge that shows where a field is; --border
+       (1.5:1 and 1.2:1) is for card edges and rules only. */
+    --field-border: #868c9c;
     --accent: #f5a623;
     --accent-ink: #1e222d;
     --cyan: #4fc3d9;
@@ -104,11 +109,10 @@
   .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
   .btn-danger-ghost { background: transparent; color: var(--danger-ink); border: 1px solid var(--danger-ink); border-radius: 8px; padding: 10px 14px; }
   #clearConfirm { display: none; margin-top: 12px; border: 2px solid var(--danger-ink); border-radius: 8px; padding: 12px 16px; background: var(--surface-2); }
-  #clearConfirm input { border-color: var(--dim); } /* --border on --surface-2 is 1.2:1; --dim is 4.8:1 */
   input::placeholder { color: var(--dim); opacity: 1; }
   .field input {
     width: 100%; margin-top: 4px; padding: 8px 12px; border-radius: 8px;
-    border: 1px solid var(--border); background: transparent; color: var(--text);
+    border: 1px solid var(--field-border); background: transparent; color: var(--text);
     font-family: "IBM Plex Mono", ui-monospace, monospace;
   }
   .datebox { display: block; }
@@ -121,7 +125,7 @@
      tall), so the field drops iOS's drawing and gets an explicit height, inside
      a 44 px wrapper. Tapping it still opens iOS's date wheel. */
   @supports (-webkit-touch-callout: none) {
-    .datebox { display: flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; }
+    .datebox { display: flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--field-border); border-radius: 8px; }
     .datebox input[type="date"] { -webkit-appearance: none; appearance: none; margin: 0; padding: 0; border: 0; border-radius: 0; height: 42px; min-height: 42px; width: 100%; max-width: 100%; background: transparent; }
     .datebox input[type="date"]::-webkit-date-and-time-value { margin: 0; text-align: left; }
   }
@@ -152,7 +156,7 @@
   .tx-act { min-height: 44px; padding: 0 12px; text-align: left; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); font-size: 14px; }
   .tx-act-danger { border-color: var(--danger-ink); color: var(--danger-ink); }
   .tx-acct { display: flex; align-items: center; gap: 10px; }
-  .tx-acct select { flex: 1; min-width: 0; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text); padding: 0 10px; font-size: 14px; }
+  .tx-acct select { flex: 1; min-width: 0; min-height: 44px; border: 1px solid var(--field-border); border-radius: 8px; background: transparent; color: var(--text); padding: 0 10px; font-size: 14px; }
   /* iOS ignores min-height on its own list control too (the picker was about 28 px
      tall). There it drops iOS's drawing, gets an explicit height, and a drawn
      chevron in place of iOS's. Tapping it still opens iOS's list. */
@@ -206,10 +210,14 @@
   #demoBanner strong { color: var(--text); text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
   .notice { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; background: var(--surface); }
   details.review { margin-top: 28px; }
-  details.review summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+  details.review summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 12px; font-weight: 600; list-style: none; }
+  details.review summary::-webkit-details-marker { display: none; }
+  /* Drawn, not a font glyph: points right when closed, down when open. */
+  details.review summary::before { content: ""; flex: none; width: 7px; height: 7px; margin-left: 2px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim); transform: rotate(-45deg); }
+  details.review[open] summary::before { transform: rotate(45deg); }
   details.review textarea {
     width: 100%; min-height: 260px; margin-top: 8px; padding: 12px; border-radius: 8px;
-    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border: 1px solid var(--field-border); background: var(--surface); color: var(--text);
     font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5;
   }
   .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -349,7 +357,7 @@
     </div>
   </details>
 
-  <footer class="small dim" style="margin-top:32px;line-height:1.6"><p style="margin:0">Prices · CoinGecko · TradingView · Frankfurter (ECB)</p></footer>
+  <footer class="small dim" style="margin-top:32px;line-height:1.6"><p style="margin:0">Prices · CoinGecko · Coinbase · TradingView · Frankfurter (ECB)</p></footer>
 </main>
 <script>
 "use strict";
@@ -373,7 +381,8 @@ var REVIEW_PROMPT = [
   "  must be run live in BOTH browsers. If a check cannot be run in one of them, say exactly",
   "  why. Do not skip a check silently, ever.",
   "- Fetch the live data yourself and use YOUR OWN fetched numbers for every hand-check:",
-  "  BTC from CoinGecko (and Coinbase / Bitstamp hourly candles for past days), ETF closes",
+  "  BTC from CoinGecko (Coinbase's ticker when CoinGecko fails, and Coinbase / Bitstamp",
+  "  hourly candles for past days), ETF closes",
   "  from CNBC's chart feed, live ETF quotes from TradingView, USD/CAD from Frankfurter.",
   "  Never trust a number the file displays without recomputing it. The worked figures",
   "  quoted in this brief are ORIENTATION ONLY: they were fetched on 2026-12-08 and prove",
@@ -608,7 +617,11 @@ var REVIEW_PROMPT = [
   "   \"worth ₿ today\"",
   "   figure for the amount held, including when the fixed figures are missing (see 10).",
   "5. PRICE FEEDS & HONESTY. SOURCES, as the file uses them now: LIVE quotes — BTC from",
-  "   CoinGecko; IBIT/FBTC from TradingView's public quote feed (NASDAQ:IBIT, TSX:FBTC),",
+  "   CoinGecko, falling back to Coinbase Exchange's public ticker",
+  "   (api.exchange.coinbase.com/products/BTC-USD/ticker: last trade price and time; /stats:",
+  "   the open 24 h ago, for the 24h change) when CoinGecko fails, has no usable price, or",
+  "   answers with a price older than 36h or undated;",
+  "   IBIT/FBTC from TradingView's public quote feed (NASDAQ:IBIT, TSX:FBTC),",
   "   falling back to Yahoo Finance through public CORS proxies when TradingView cannot be",
   "   reached (the proxies were all dead when this file was last tested, so that fallback is",
   "   likely non-functional today — say so if you see it fail, and note the code path with a",
@@ -640,7 +653,10 @@ var REVIEW_PROMPT = [
   "   requests, or reload with a stale cached quote and confirm the on-open refresh fires;",
   "   say which you used.) Rate limits: make CoinGecko return 429, 401 and 5xx; the file",
   "   must fall through to Coinbase then Bitstamp and still lock correctly, or stay",
-  "   unlocked — never lock from a wrong source silently.",
+  "   unlocked — never lock from a wrong source silently. For the LIVE BTC price the same",
+  "   CoinGecko failures must bring in Coinbase's ticker: BTC is not flagged stale, the 24h",
+  "   change comes from Coinbase's stats (none shown if only the stats fail), and only when",
+  "   Coinbase fails too is BTC flagged stale with the last good value kept.",
   "6. DEMO MODE. The demo is now a small deterministic seed of five trades, same values every",
   "   time: IBIT buy 100 @ $30 (RRSP, 2026-11-09), IBIT buy 50 @ $28 (RRSP, 2026-11-16), FBTC",
   "   buy 100 @ CA$30 (TFSA, 2026-11-10), wallet BTC buy 0.01 @ $60,000 (Margin, 2026-11-18)",
@@ -790,12 +806,16 @@ var REVIEW_PROMPT = [
   "   for large text, 3:1 for the graphical distribution-bar slices against the card). Orientation (not",
   "   proof): gain 7.82:1 on --surface and 6.33:1 on --surface-2; loss 5.66:1 and 4.58:1;",
   "   dim text 5.97:1 and 4.83:1; danger text 6.25:1 and 5.06:1; white on danger 5.44:1;",
-  "   ink on the warning colour 8.70:1;",
+  "   ink on the warning colour 8.70:1; form field outlines (--field-border #868c9c) 4.03:1",
+  "   and 3.26:1, which must be at least 3:1 (WCAG 1.4.11, the edge that shows where a field",
+  "   is) for every input, the date box, the Account picker and the review text box, on the",
+  "   card or box each sits on;",
   "   bar slices IBIT 6.99:1, FBTC 3.06:1, BTC 5.17:1 on --surface. Report any failing pair with",
   "   hex values and the element. Also judge distinctness: gain vs loss, and the three",
   "   bar slices, for colour-blind readers (simulate protanopia/deuteranopia/tritanopia and",
   "   report a colour-difference figure); gains and losses must also carry a +/− sign so",
-  "   colour is never the only signal. At a 390px phone width, live in the browser: no",
+  "   colour is never the only signal (a true minus, U+2212, never a hyphen, in money, BTC",
+  "   amounts and percentages alike). At a 390px phone width, live in the browser: no",
   "   horizontal scrolling, no overlapping fields (especially the date input), every",
   "   button/input at least 44px tall, transaction totals fully visible, and text readable.",
   "   Measure, don't eyeball: report scrollWidth, the height of the smallest button/input,",
@@ -1000,7 +1020,9 @@ var REVIEW_PROMPT = [
   "     every combination; Frankfurter 404 / 429 / missing rate / a rate of 0 / a weekend date;",
   "     TradingView, CoinGecko or Frankfurter live values of 0, null, negative or stale (a bad",
   "     live value must never be shown or used — the feed counts as failed and the last",
-  "     good value stays, flagged stale); Yahoo proxies hanging for 60 s.",
+  "     good value stays, flagged stale; for BTC, only once Coinbase's ticker has failed",
+  "     too); Coinbase's ticker with a price of \"0\", text that is not a number, a missing",
+  "     time, or its stats failing; Yahoo proxies hanging for 60 s.",
   "     Try ten buys at once (a burst) and confirm the file neither floods the feeds nor locks",
   "     any buy from another buy's data.",
   "A10. Multiple open tabs: open the file in two tabs of the same profile (file:// shares",
@@ -1408,10 +1430,11 @@ function plainNum(v) { return new Intl.NumberFormat("en-US", { maximumFractionDi
 function pctFmt(v) {
   if (v == null || !isFinite(v)) return "—";
   // Round first so float noise just below zero (e.g. -0.001) renders as
-  // "0.00%", never "-0.00%".
+  // "0.00%", never "−0.00%". A loss carries a true minus (U+2212), as
+  // money and BTC amounts do, never a hyphen.
   var r = Math.round(v * 100) / 100;
   if (r === 0) return "0.00%";
-  return (r > 0 ? "+" : "") + r.toFixed(2) + "%";
+  return (r > 0 ? "+" : "−") + Math.abs(r).toFixed(2) + "%";
 }
 /* Money amounts are signed by their value rounded to the cent, so a
    loss smaller than half a cent shows as +$0.00, never "−$0.00"
@@ -1603,15 +1626,59 @@ function storeQuote(key, price, currency, changePercent, asOf) {
   };
 }
 
-function fetchBtcLive() {
+/* Live BTC: CoinGecko first. When it fails (its free feed answers 429 to
+   busy shared addresses), has no usable price, or answers with an old or
+   undated one, Coinbase Exchange's public ticker is asked instead: the
+   last trade price and its time, with the 24-hour change from the stats'
+   open 24 h ago (no change shown if only the stats fail). Only the product
+   id is sent. BTC counts as failed only when both sources fail. */
+function fetchBtcCoinGecko() {
   return fetchJson("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true", 15000)
     .then(function (d) {
       var b = d && d.bitcoin;
-      if (!b || typeof b.usd !== "number") throw new Error("no BTC quote");
-      storeQuote("BTC", b.usd, "USD",
-        typeof b.usd_24h_change === "number" ? b.usd_24h_change : null,
-        typeof b.last_updated_at === "number" ? new Date(b.last_updated_at * 1000).toISOString() : null);
+      if (!b || typeof b.usd !== "number" || !isFinite(b.usd) || !(b.usd > 0)) throw new Error("no BTC quote");
+      return {
+        price: b.usd,
+        change: typeof b.usd_24h_change === "number" ? b.usd_24h_change : null,
+        asOf: typeof b.last_updated_at === "number" ? new Date(b.last_updated_at * 1000).toISOString() : null
+      };
     });
+}
+/* Coinbase sends numbers as text ("97123.45") and times with microseconds,
+   which not every browser's date parser takes: trimmed to milliseconds. */
+function cbNumber(x) {
+  if (typeof x === "number") return x;
+  return typeof x === "string" && /^\d+(\.\d+)?$/.test(x) ? Number(x) : NaN;
+}
+function cbTime(x) {
+  if (typeof x !== "string") return null;
+  var t = Date.parse(x.replace(/(\.\d{3})\d+/, "$1"));
+  return isNaN(t) ? null : new Date(t).toISOString();
+}
+function fetchBtcCoinbase() {
+  var base = "https://api.exchange.coinbase.com/products/BTC-USD/";
+  var stats = fetchJson(base + "stats", 15000).catch(function () { return null; });
+  return fetchJson(base + "ticker", 15000).then(function (t) {
+    var price = cbNumber(t && t.price);
+    if (!(price > 0) || !isFinite(price)) throw new Error("no BTC quote");
+    var asOf = cbTime(t.time);
+    return stats.then(function (st) {
+      var open = cbNumber(st && st.open);
+      return { price: price, change: open > 0 && isFinite(open) ? (price / open - 1) * 100 : null, asOf: asOf };
+    });
+  });
+}
+function storeBtc(q) { storeQuote("BTC", q.price, "USD", q.change, q.asOf); }
+function fetchBtcLive() {
+  return fetchBtcCoinGecko().then(function (cg) {
+    if (!isStale(cg.asOf)) return storeBtc(cg);
+    // An old or undated CoinGecko price: Coinbase's if it is fresh, else
+    // CoinGecko's after all (shown stale, as before).
+    return fetchBtcCoinbase().then(function (cb) { storeBtc(isStale(cb.asOf) ? cg : cb); },
+      function () { storeBtc(cg); });
+  }, function () {
+    return fetchBtcCoinbase().then(storeBtc);
+  });
 }
 
 function fetchFxLive() {

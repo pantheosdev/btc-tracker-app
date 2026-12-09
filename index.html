@@ -104,6 +104,7 @@
   .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
   .btn-danger-ghost { background: transparent; color: var(--danger-ink); border: 1px solid var(--danger-ink); border-radius: 8px; padding: 10px 14px; }
   #clearConfirm { display: none; margin-top: 12px; border: 2px solid var(--danger-ink); border-radius: 8px; padding: 12px 16px; background: var(--surface-2); }
+  #clearConfirm input { border-color: var(--dim); } /* --border on --surface-2 is 1.2:1; --dim is 4.8:1 */
   input::placeholder { color: var(--dim); opacity: 1; }
   .field input {
     width: 100%; margin-top: 4px; padding: 8px 12px; border-radius: 8px;
@@ -115,10 +116,13 @@
      and border on top of width: 100% (the field stuck out of the form on an
      iPhone) and centres the date. There, and only there, the wrapper draws the
      border and padding and the field has none, so it is exactly the wrapper's
-     width whatever box model iOS uses; the date starts at the left. */
+     width whatever box model iOS uses; the date starts at the left. iOS also
+     ignores min-height on its own date control (the field was about 31 px
+     tall), so the field drops iOS's drawing and gets an explicit height, inside
+     a 44 px wrapper. Tapping it still opens iOS's date wheel. */
   @supports (-webkit-touch-callout: none) {
-    .datebox { margin-top: 4px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; }
-    .datebox input[type="date"] { margin: 0; padding: 0; border: 0; border-radius: 0; min-height: 42px; width: 100%; max-width: 100%; }
+    .datebox { display: flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; }
+    .datebox input[type="date"] { -webkit-appearance: none; appearance: none; margin: 0; padding: 0; border: 0; border-radius: 0; height: 42px; min-height: 42px; width: 100%; max-width: 100%; background: transparent; }
     .datebox input[type="date"]::-webkit-date-and-time-value { margin: 0; text-align: left; }
   }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -149,6 +153,16 @@
   .tx-act-danger { border-color: var(--danger-ink); color: var(--danger-ink); }
   .tx-acct { display: flex; align-items: center; gap: 10px; }
   .tx-acct select { flex: 1; min-width: 0; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text); padding: 0 10px; font-size: 14px; }
+  /* iOS ignores min-height on its own list control too (the picker was about 28 px
+     tall). There it drops iOS's drawing, gets an explicit height, and a drawn
+     chevron in place of iOS's. Tapping it still opens iOS's list. */
+  @supports (-webkit-touch-callout: none) {
+    .tx-acct select {
+      -webkit-appearance: none; appearance: none; height: 44px; padding: 0 32px 0 10px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a7acb9' stroke-width='1.5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center; background-size: 10px 6px;
+    }
+  }
   .tx-box { border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); padding: 10px 12px; }
   h3.month { margin: 16px 0 6px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; }

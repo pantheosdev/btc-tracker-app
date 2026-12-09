@@ -110,6 +110,8 @@
   .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
   .btn-danger-ghost { background: transparent; color: var(--danger-ink); border: 1px solid var(--danger-ink); border-radius: 8px; padding: 10px 14px; }
   #clearConfirm { display: none; margin-top: 12px; border: 2px solid var(--danger-ink); border-radius: 8px; padding: 12px 16px; background: var(--surface-2); }
+  #backupNudge { display: none; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px 10px 16px; }
+  #backupNudge p { margin: 0; font-size: 14px; flex: 1 1 220px; }
   input::placeholder { color: var(--dim); opacity: 1; }
   .field input {
     width: 100%; margin-top: 4px; padding: 8px 12px; border-radius: 8px;
@@ -281,6 +283,16 @@
     <p style="margin:0;font-size:14px" id="saveBannerText"></p>
   </div>
 
+  <!-- Backup reminder: a quiet line when the page opens with trades in no
+       backup, or with changes since a backup at least a week old. -->
+  <div id="backupNudge" role="status">
+    <p id="backupNudgeText"></p>
+    <div class="row-actions">
+      <button type="button" class="btn-ghost" id="nudgeExportBtn">Export backup</button>
+      <button type="button" class="btn-ghost" id="nudgeLaterBtn">Not now</button>
+    </div>
+  </div>
+
   <!-- Summary: BTC held (fixed at purchase), its difference since purchase, worth and profit today -->
   <section aria-label="Summary" class="panel-held" id="summary" style="margin-top:16px">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
@@ -332,6 +344,7 @@
     <p class="dim" style="font-size:14px;margin:8px 0 0">
       Stored in this browser only. Export a backup after adding trades. Demo shows sample trades and leaves yours untouched.
     </p>
+    <p class="small" id="backupLine" style="display:none;margin:8px 0 0"></p>
     <div class="data-grid">
       <div id="dataActions" style="display:contents">
         <button type="button" class="btn-ghost" id="exportBtn">Export</button>
@@ -346,7 +359,7 @@
       <button type="button" class="btn-danger-ghost" id="clearAllBtn" aria-expanded="false" aria-controls="clearConfirm">Clear all data…</button>
       <div id="clearConfirm" role="group" aria-label="Confirm clearing all data">
         <p style="margin:0;font-size:14px"><strong>Erase everything?</strong></p>
-        <p class="small dim" style="margin:6px 0 0">This permanently deletes your transactions, the demo, saved prices, locked BTC figures, damaged-data backups and any pending import from this browser. It can't be undone — Export first if you want a copy.</p>
+        <p class="small dim" style="margin:6px 0 0">This permanently deletes your transactions, the demo, saved prices, locked BTC figures, damaged-data backups, the last-backup date and any pending import from this browser. It can't be undone — Export first if you want a copy.</p>
         <label class="field" style="display:block;margin-top:10px"><span class="small dim">Type CLEAR to enable the button</span>
           <input id="clearTyped" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Type CLEAR to confirm clearing all data"></label>
         <div class="row-actions" style="margin-top:10px">
@@ -738,6 +751,20 @@ var REVIEW_PROMPT = [
   "   such row and its button reads \"Import anyway\"; nothing is imported until it is",
   "   pressed. Verify that an export of a ledger holding each of them imports back whole,",
   "   and that an oversell file and a future-dated file get the warning, not a silent import.",
+  "   BACKUP REMINDER. An Export that completes (a download, or a share sheet that is not",
+  "   closed) records when it ran and a fingerprint of each trade it held, under",
+  "   btcHoldingsStandalone.backup.v1; an import records the file it replaced the data with,",
+  "   at the file's exportedAt. Your data then reads \"Last backup: <when> · up to date\", or",
+  "   \"· N changes since\" (a trade added, edited or deleted, or a BTC amount entered by hand;",
+  "   locks the page fills in from prices do not count), or \"Last backup: none yet · N",
+  "   trades not in a backup\". When the page opens (or comes back after half an hour away)",
+  "   with trades in no backup, or with changes since a backup at least 7 days old, a quiet",
+  "   line above the summary says so, with \"Export backup\" and \"Not now\" (hidden for 7",
+  "   days). It never appears in demo or while trades are being entered, and goes once a",
+  "   backup is made. The first save of a trade in a visit, an import and Export ask the",
+  "   browser to keep this page's storage (navigator.storage.persist), never the page",
+  "   opening; a refusal changes nothing. Verify each state, a closed share sheet (nothing",
+  "   recorded) and Clear all (record gone).",
   "8. PRIVACY & SAFETY. Confirm: no analytics, no uploads, no third-party scripts besides the",
   "   font stylesheet; user-entered text (notes) is HTML-escaped before rendering (try a note",
   "   containing <script>, <img onerror>, quotes, backticks and markup, in the form AND in an",
@@ -776,7 +803,8 @@ var REVIEW_PROMPT = [
   "   file's design — say what you observe); pressing Enter in the box does not clear; Escape",
   "   and Cancel close the box and wipe nothing; clicks on the red button in its first half",
   "   second are ignored. After confirming: every key starting with \"btcHoldingsStandalone.\"",
-  "   is removed (ledger, demo ledger, mode, price/lock cache, .damaged backups), the",
+  "   is removed (ledger, demo ledger, mode, price/lock cache, .damaged backups, the",
+  "   last-backup record and its \"Not now\" date), the",
   "   in-memory ledger is empty, any pending import is gone, the damaged banner is gone, the",
   "   demo is off, and a short \"Everything was cleared\" note shows. The price cache key may",
   "   reappear immediately because the page refreshes live prices — it must hold quotes only,",
@@ -1189,7 +1217,9 @@ var LS = {
   demo: "btcHoldingsStandalone.demo.v1",
   mode: "btcHoldingsStandalone.mode.v1",
   cache: "btcHoldingsStandalone.cache.v1",
-  demoSeed: "btcHoldingsStandalone.demoSeed.v1" // version of the saved demo sample
+  demoSeed: "btcHoldingsStandalone.demoSeed.v1", // version of the saved demo sample
+  backup: "btcHoldingsStandalone.backup.v1", // when the last backup was made, and what it held
+  backupSnooze: "btcHoldingsStandalone.backupSnooze.v1" // "Not now" on the backup reminder: hidden until then
 };
 
 function loadJson(key, fallback) {
@@ -1215,6 +1245,23 @@ var saveFailedKeys = {};
 var lastSeenRaw = {}, lastSaveConflict = false, saveConflictNotice = false;
 var modeRawSeen = null; // the saved mode text this tab last read or wrote
 function isLedgerKey(key) { return key === LS.real || key === LS.demo; }
+/* Ask the browser, once a visit, to keep this page's storage: without
+   that it may clear it, for example when the device runs low on space.
+   Asked on the first save of a trade, on an import and on Export, never
+   when the page opens (Firefox shows a question for it). A refusal
+   changes nothing; the backup reminder is the real safeguard. */
+var storageKeepAsked = false;
+function askToKeepStorage() {
+  if (storageKeepAsked) return;
+  storageKeepAsked = true;
+  try {
+    var sm = navigator.storage;
+    if (!sm || typeof sm.persist !== "function") return;
+    Promise.resolve(typeof sm.persisted === "function" ? sm.persisted() : false)
+      .then(function (kept) { if (!kept) return sm.persist(); })
+      .catch(function () { /* not offered here */ });
+  } catch (e) { /* not offered here */ }
+}
 function saveJson(key, value, background) {
   lastSaveConflict = false;
   var text = JSON.stringify(value);
@@ -1233,6 +1280,7 @@ function saveJson(key, value, background) {
   try { localStorage.setItem(key, text); } catch (e) { ok = false; }
   if (ok && isLedgerKey(key)) { lastSeenRaw[key] = text; if (!background) saveConflictNotice = false; }
   if (ok && key === LS.mode) modeRawSeen = text;
+  if (ok && key === LS.real && !background) askToKeepStorage();
   if (key !== LS.cache) {
     if (ok) delete saveFailedKeys[key]; else saveFailedKeys[key] = true;
     if (typeof showSaveBanner === "function") showSaveBanner();
@@ -3499,15 +3547,19 @@ function shareableFile(text, name, type) {
   }
   return null;
 }
-function saveFile(text, name, type) {
+function saveFile(text, name, type, done) {
+  // done(): called once the file is saved (downloaded, or the share sheet
+  // completed); never when the sheet was closed.
+  var finish = function () { if (done) { try { done(); } catch (e) { if (window.console) console.error(e); } } };
   var file = isHomeScreenApp() && typeof File === "function" && navigator.share && navigator.canShare
     ? shareableFile(text, name, type) : null;
-  if (!file) { downloadFile(text, name, type); return; }
+  if (!file) { downloadFile(text, name, type); finish(); return; }
   var shared;
-  try { shared = navigator.share({ files: [file] }); } catch (e) { downloadFile(text, name, type); return; }
-  Promise.resolve(shared).catch(function (e) {
+  try { shared = navigator.share({ files: [file] }); } catch (e) { downloadFile(text, name, type); finish(); return; }
+  Promise.resolve(shared).then(finish, function (e) {
     if (e && e.name === "AbortError") return;
     downloadFile(text, name, type);
+    finish();
   });
 }
 
@@ -3544,6 +3596,7 @@ function render() {
     $("loadingNote").style.display = "none";
     $("emptyNote").style.display = all.length ? "none" : "block";
   });
+  part("backup", renderBackup);
   part("market prices", renderMarket);
   if (data) {
     part("totals panel", function () { renderHero(data, hasTx); });
@@ -3594,6 +3647,7 @@ function clearAllData() {
   formState.confirmingDeleteId = null; formState.deleteError = null; formState.formError = null;
   formState.tagErrorId = null; formState.tagError = null; formState.pendingTag = null; formState.manualEdit = null; formState.draft = null;
   formState.menuId = null;
+  backupNudgeArmed = false; backupHeld = null;
   closeClearConfirm();
   render();
   $("clearDone").style.display = "block";
@@ -3649,7 +3703,117 @@ function exitDemo() {
 }
 
 /* ---------------- export / import ---------------- */
+/* ---------------- backups ----------------
+   Export records when it ran and a fingerprint of each trade it held, so
+   Your data can say how old the last backup is and how much changed since,
+   and a quiet line can suggest one when it is due. Only what was typed
+   counts: the trade itself, and a BTC amount entered by hand. Locks the
+   page fills in from prices are left out, because an import fills them in
+   again from the same prices. */
+var BACKUP_DUE_DAYS = 7;
+var backupNudgeArmed = false; // decided when the page opens, never while trades are entered
+var backupRead = { raw: undefined, rec: null };
+var backupHeld = null; // a backup made while this browser refused to record it (storage full)
+function txSig(t) {
+  var s = [t.ticker, t.side, t.shares, t.price, t.tradedOn, t.note == null ? "" : t.note, accountOf(t) || ""].join("|");
+  if (t.lockSource === "manual") s += "|" + t.btcQty + "|" + t.costUsd;
+  var h = 0x811c9dc5;
+  for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
+function backupSnapshot(at) {
+  var sigs = {};
+  realTxs.forEach(function (t) { sigs[t.id] = txSig(t); });
+  return { at: at || new Date().toISOString(), n: realTxs.length, sigs: sigs };
+}
+function storeBackup(snap) {
+  try { localStorage.setItem(LS.backup, JSON.stringify(snap)); backupHeld = null; }
+  catch (e) { backupHeld = snap; }
+  try { localStorage.removeItem(LS.backupSnooze); } catch (e) { /* storage blocked */ }
+}
+function loadBackup() {
+  var raw = null;
+  try { raw = localStorage.getItem(LS.backup); } catch (e) { raw = null; }
+  if (raw !== backupRead.raw) {
+    var rec = null;
+    try { rec = JSON.parse(raw); } catch (e) { rec = null; }
+    if (!rec || typeof rec !== "object" || typeof rec.at !== "string" || isNaN(Date.parse(rec.at)) || !rec.sigs || typeof rec.sigs !== "object") rec = null;
+    backupRead = { raw: raw, rec: rec };
+  }
+  var r = backupRead.rec;
+  return backupHeld && (!r || Date.parse(r.at) < Date.parse(backupHeld.at)) ? backupHeld : r;
+}
+// Changes since the last backup: trades added, edited or deleted.
+function backupState() {
+  var rec = loadBackup();
+  if (!rec) return { rec: null, changes: realTxs.length };
+  var changes = 0, seen = {};
+  for (var i = 0; i < realTxs.length; i++) {
+    var t = realTxs[i];
+    seen[t.id] = true;
+    if (!Object.prototype.hasOwnProperty.call(rec.sigs, t.id) || rec.sigs[t.id] !== txSig(t)) changes++;
+  }
+  for (var k in rec.sigs) if (Object.prototype.hasOwnProperty.call(rec.sigs, k) && !seen[k]) changes++;
+  return { rec: rec, changes: changes };
+}
+// Whole calendar days, on this device's clock, from then to today (never below 0).
+function daysSince(iso) {
+  var d = new Date(iso), n = new Date();
+  if (isNaN(d.getTime())) return 0;
+  var days = Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  return days > 0 ? days : 0;
+}
+function backupWhen(iso) {
+  var days = daysSince(iso);
+  if (days === 0) return "today";
+  if (days === 1) return "yesterday";
+  var d = new Date(iso);
+  return MONTH_NAMES[d.getMonth()].slice(0, 3) + " " + d.getDate() + (d.getFullYear() !== new Date().getFullYear() ? ", " + d.getFullYear() : "") + " (" + days + " days ago)";
+}
+function backupSnoozed() {
+  var until = loadJson(LS.backupSnooze, null);
+  return typeof until === "string" && Date.parse(until) > Date.now();
+}
+function backupDue(st) {
+  st = st || backupState();
+  if (!realTxs.length || !st.changes || backupSnoozed()) return false;
+  return !st.rec || daysSince(st.rec.at) >= BACKUP_DUE_DAYS;
+}
+function armBackupNudge() { backupNudgeArmed = backupDue(); return backupNudgeArmed; }
+function renderBackup() {
+  var line = $("backupLine"), nudge = $("backupNudge");
+  if (mode === "demo") { line.style.display = "none"; nudge.style.display = "none"; return; }
+  var st = backupState(), n = realTxs.length;
+  var count = function (k, one) { return k + " " + one + (k === 1 ? "" : "s"); };
+  if (!st.rec && !n) line.style.display = "none";
+  else {
+    line.style.display = "block";
+    line.className = st.changes ? "small" : "small dim";
+    line.innerHTML = "Last backup: " + (st.rec ? esc(backupWhen(st.rec.at)) : "none yet") + " &middot;&nbsp;" +
+      (!st.rec ? count(n, "trade") + " not in a backup" : st.changes ? count(st.changes, "change") + " since" : "up to date");
+  }
+  var show = backupNudgeArmed && backupDue(st);
+  nudge.style.display = show ? "flex" : "none";
+  if (show) $("backupNudgeText").textContent = st.rec
+    ? count(st.changes, "change") + " since your last backup, " + daysSince(st.rec.at) + " days ago."
+    : "No backup yet: " + (n === 1 ? "your trade is" : "your " + n + " trades are") + " only in this browser.";
+}
+$("nudgeExportBtn").addEventListener("click", function () { $("exportBtn").click(); });
+$("nudgeLaterBtn").addEventListener("click", function () {
+  try { localStorage.setItem(LS.backupSnooze, JSON.stringify(new Date(Date.now() + BACKUP_DUE_DAYS * 864e5).toISOString())); } catch (e) { /* storage blocked: hidden for this visit */ }
+  backupNudgeArmed = false;
+  renderBackup();
+});
+// Coming back after half an hour away counts as opening the page again.
+var pageHiddenAt = 0;
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "hidden") { pageHiddenAt = Date.now(); return; }
+  if (document.visibilityState !== "visible" || !pageHiddenAt || Date.now() - pageHiddenAt < 30 * 60 * 1000 || backupNudgeArmed) return;
+  if (armBackupNudge()) { try { renderBackup(); } catch (e) { if (window.console) console.error(e); } }
+});
+
 $("exportBtn").addEventListener("click", function () {
+  askToKeepStorage();
   var payload = {
     app: "btc-holdings-standalone", version: 1, exportedAt: new Date().toISOString(),
     transactions: realTxs.map(function (t) {
@@ -3666,7 +3830,11 @@ $("exportBtn").addEventListener("click", function () {
       return row;
     })
   };
-  saveFile(JSON.stringify(payload, null, 2), "btc-holdings-export.json", "application/json");
+  var snap = backupSnapshot(payload.exportedAt);
+  saveFile(JSON.stringify(payload, null, 2), "btc-holdings-export.json", "application/json", function () {
+    storeBackup(snap);
+    renderBackup();
+  });
 });
 
 var pendingImport = null;
@@ -3782,6 +3950,10 @@ $("importFile").addEventListener("change", function () {
       closeRowMenus();
       Object.keys(lockStatus).forEach(function (k) { if (k.indexOf("real|") === 0) delete lockStatus[k]; });
       saveJson(LS.real, realTxs);
+      // The file holds exactly this data now: it is the last backup, made
+      // when it was exported (or now, for a file that doesn't say).
+      var fileAt = parsed && !Array.isArray(parsed) && typeof parsed.exportedAt === "string" ? Date.parse(parsed.exportedAt) : NaN;
+      storeBackup(backupSnapshot(isFinite(fileAt) && fileAt <= Date.now() ? new Date(fileAt).toISOString() : null));
       // Imported buys may carry no lock; lock them from their trade-date
       // prices now (and on each refresh until they can be).
       backfillLocks();
@@ -3843,6 +4015,7 @@ $("refreshBtn").addEventListener("click", function () { refreshAll(); });
 });
 $("storageExportBtn").addEventListener("click", exportDamaged);
 $("storageClearBtn").addEventListener("click", openClearConfirm);
+armBackupNudge();
 render();
 showStorageBanner();
 refreshAll();
@@ -3912,7 +4085,9 @@ function checkStorageDrift() {
     if (cur !== lastSeenRaw[keys[i]]) { applyStorageChange(keys[i], cur); return; }
   }
   try { cur = localStorage.getItem(LS.mode); } catch (e) { return; }
-  if (cur !== modeRawSeen) applyStorageChange(LS.mode, cur);
+  if (cur !== modeRawSeen) { applyStorageChange(LS.mode, cur); return; }
+  try { cur = localStorage.getItem(LS.backup); } catch (e) { return; }
+  if (cur !== backupRead.raw) { try { renderBackup(); } catch (e) { if (window.console) console.error(e); } }
 }
 setInterval(function () { if (document.visibilityState !== "hidden") checkStorageDrift(); }, 3000);
 window.addEventListener("focus", checkStorageDrift);

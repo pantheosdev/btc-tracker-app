@@ -110,6 +110,17 @@
     border: 1px solid var(--border); background: transparent; color: var(--text);
     font-family: "IBM Plex Mono", ui-monospace, monospace;
   }
+  .datebox { display: block; }
+  /* iOS Safari draws a date field with its own control: it adds the side padding
+     and border on top of width: 100% (the field stuck out of the form on an
+     iPhone) and centres the date. There, and only there, the wrapper draws the
+     border and padding and the field has none, so it is exactly the wrapper's
+     width whatever box model iOS uses; the date starts at the left. */
+  @supports (-webkit-touch-callout: none) {
+    .datebox { margin-top: 4px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; }
+    .datebox input[type="date"] { margin: 0; padding: 0; border: 0; border-radius: 0; min-height: 42px; width: 100%; max-width: 100%; }
+    .datebox input[type="date"]::-webkit-date-and-time-value { margin: 0; text-align: left; }
+  }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .seg3 { grid-template-columns: 1fr 1fr 1fr; }
   .seg button {
@@ -117,6 +128,7 @@
     border-radius: 8px; padding: 8px 4px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; font-weight: 500; white-space: nowrap;
   }
   .seg button[aria-pressed="true"] { background: var(--surface-2); }
+  @media (max-width: 359px) { .seg button { font-size: 12px; padding: 8px 2px; } }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .stack1 { display: grid; grid-template-columns: 1fr; gap: 12px; }
   @media (min-width: 480px) { .stack1 { grid-template-columns: 1fr 1fr; } }
@@ -2768,7 +2780,7 @@ function renderForm(hasTx) {
     "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Amount (BTC)" : "Shares") + "</span><input id=\"fShares\" inputmode=\"decimal\" placeholder=\"" + (isBtc ? "0.050000" : "0.0000") + "\" aria-label=\"" + (isBtc ? "Amount in Bitcoin" : "Shares") + "\" type=\"number\" min=\"0\" step=\"any\" required></label>" +
     "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Price per BTC (USD)" : "Price per share (" + cur + ")") + "</span><input id=\"fPrice\" inputmode=\"decimal\" placeholder=\"0.00\" aria-label=\"" + (isBtc ? "Price per Bitcoin in USD" : "Price per share in " + cur) + "\" type=\"number\" min=\"0\" step=\"any\" required></label></div>";
   h += "<div class=\"stack1\" style=\"margin-top:12px\">" +
-    "<label class=\"field\"><span class=\"small dim\">Date</span><input id=\"fDate\" type=\"date\" aria-label=\"Trade date\" required value=\"" + esc(defaultTradeDate()) + "\"></label>" +
+    "<label class=\"field\"><span class=\"small dim\">Date</span><span class=\"datebox\"><input id=\"fDate\" type=\"date\" aria-label=\"Trade date\" required value=\"" + esc(defaultTradeDate()) + "\"></span></label>" +
     "<label class=\"field\"><span class=\"small dim\">Note</span><input id=\"fNote\" type=\"text\" maxlength=\"120\" placeholder=\"Optional\" aria-label=\"Note (optional)\"></label></div>";
   h += "<div id=\"fPreview\" aria-label=\"Trade preview\" style=\"margin-top:16px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);padding:12px 16px\"></div>";
   if (formState.formError) h += "<p class=\"error\" role=\"alert\" style=\"margin:12px 0 0\">" + esc(formState.formError) + "</p>";

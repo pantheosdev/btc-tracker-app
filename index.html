@@ -672,19 +672,27 @@ var REVIEW_PROMPT = [
   "   CoinGecko failures must bring in Coinbase's ticker: BTC is not flagged stale, the 24h",
   "   change comes from Coinbase's stats (none shown if only the stats fail), and only when",
   "   Coinbase fails too is BTC flagged stale with the last good value kept.",
-  "6. DEMO MODE. The demo is now a small deterministic seed of five trades, same values every",
-  "   time: IBIT buy 100 @ $30 (RRSP, 2026-11-09), IBIT buy 50 @ $28 (RRSP, 2026-11-16), FBTC",
-  "   buy 100 @ CA$30 (TFSA, 2026-11-10), wallet BTC buy 0.01 @ $60,000 (Crypto, 2026-11-18)",
-  "   and IBIT sell 50 @ $32 (RRSP, 2026-12-01; funded by the two RRSP buys before it). The",
-  "   demo's ETF buys lock from the real closes on those weekday dates like any buy.",
-  "   Expected figures, which you must check live: IBIT 100 shares after the sell, average",
-  "   cost $29.3333 (4,400 / 150), realized P&L +$133.33 (= 50 x (32 - 29.3333)); FBTC 100",
-  "   shares at average CA$30.00; wallet BTC 0.01; total BTC = IBIT BTC + FBTC BTC + 0.01;",
+  "6. DEMO MODE. The demo is now a small deterministic seed of eight trades, same values",
+  "   every time: IBIT buy 100 @ $30 (RRSP, 2026-11-09), IBIT buy 50 @ $28 (RRSP, 2026-11-16),",
+  "   FBTC buy 100 @ CA$30 (TFSA, 2026-11-10), wallet BTC buy 0.01 @ $60,000 (Crypto,",
+  "   2026-11-18), IBIT sell 50 @ $32 (RRSP, 2026-12-01; funded by the two RRSP buys before",
+  "   it), IBIT buy 10 @ $36 (TFSA, 2026-11-18), FBTC buy 50 @ CA$34 (Margin, 2026-11-10) and",
+  "   FBTC sell 50 @ CA$31 (Margin, 2026-12-01; the whole Margin position). The demo's ETF",
+  "   buys lock from the real closes on those weekday dates like any buy.",
+  "   Expected figures, which you must check live: IBIT 110 shares in all, 100 in RRSP after",
+  "   the sell at average cost $29.3333 (4,400 / 150) with realized P&L +$133.33 (= 50 x",
+  "   (32 - 29.3333)) and 10 in TFSA at $36.00, so the IBIT row names RRSP + TFSA and its",
+  "   details split it by account; FBTC 100 shares, all in TFSA, at average CA$30.00; the",
+  "   Margin FBTC is sold out with realized P&L -CA$150.00 (= 50 x (31 - 34)), shown in USD",
+  "   at the live USD/CAD, and Margin is listed in Accounts as Sold out with that loss; the",
+  "   summary's realized = +$133.33 + (-150 / live USD/CAD); wallet BTC 0.01; total BTC =",
+  "   IBIT BTC (both accounts) + FBTC BTC + 0.01 (the sold Margin FBTC holds none);",
   "   worth in USD = IBIT shares x price + FBTC worth / live USD/CAD + wallet BTC x live BTC",
   "   price, worth in CAD = worth in USD x USD/CAD. For the BTC amounts fetch the closes and",
   "   4 pm BTC yourself (orientation: IBIT close 2026-11-09 $42.32 and 2026-11-16 $36.79 with",
   "   BTC about $74,760 and $65,000 gave about 0.05658 BTC held in IBIT after the sell; FBTC",
-  "   2026-11-10 close CA$34.34, USD/CAD 1.4136, BTC $73,704.09 gave 0.032960 BTC). The seed",
+  "   2026-11-10 close CA$34.34, USD/CAD 1.4136, BTC $73,704.09 gave 0.032960 BTC for 100",
+  "   shares; the TFSA IBIT buy locks from the 2026-11-18 close and 4 pm BTC). The seed",
   "   must be identical every time you enter demo, with no randomness and no dates that depend",
   "   on today. Sample data must live under a separate storage key, be visibly labelled as",
   "   demo everywhere it matters (a one-line banner with Exit demo, the summary, the",
@@ -1233,22 +1241,28 @@ function saveJson(key, value, background) {
 }
 
 /* Demo seed: a small, round, fixed set of placeholder trades that shows
-   the tool's shape — two IBIT buys, an FBTC buy, a wallet BTC buy and
-   one IBIT sell. Same values every time; the sell is covered by the two
-   RRSP buys before it. The BTC figures lock from the real closes on
-   these weekday trade dates, like any other buy. */
+   the tool's shape — IBIT bought twice in RRSP and once in TFSA (one fund
+   in two accounts), FBTC in TFSA, a wallet BTC buy, an IBIT sell at a
+   gain, and FBTC bought and sold in full at a loss in Margin (an account
+   that sold out). Same values every time; each sell is covered by the
+   buys before it in its own account. The BTC figures lock from the real
+   closes on these weekday trade dates, like any other buy. */
 var DEMO_TXS = [
   { id: 1, ticker: "IBIT", side: "buy",  shares: 100,  price: 30,    tradedOn: "2026-11-09", note: "Demo", account: "RRSP" },
   { id: 2, ticker: "IBIT", side: "buy",  shares: 50,   price: 28,    tradedOn: "2026-11-16", note: "Demo", account: "RRSP" },
   { id: 3, ticker: "FBTC", side: "buy",  shares: 100,  price: 30,    tradedOn: "2026-11-10", note: "Demo", account: "TFSA" },
   { id: 4, ticker: "BTC",  side: "buy",  shares: 0.01, price: 60000, tradedOn: "2026-11-18", note: "Demo — wallet", account: "Crypto" },
-  { id: 5, ticker: "IBIT", side: "sell", shares: 50,   price: 32,    tradedOn: "2026-12-01", note: "Demo", account: "RRSP" }
+  { id: 5, ticker: "IBIT", side: "sell", shares: 50,   price: 32,    tradedOn: "2026-12-01", note: "Demo", account: "RRSP" },
+  { id: 6, ticker: "IBIT", side: "buy",  shares: 10,   price: 36,    tradedOn: "2026-11-18", note: "Demo", account: "TFSA" },
+  { id: 7, ticker: "FBTC", side: "buy",  shares: 50,   price: 34,    tradedOn: "2026-11-10", note: "Demo", account: "Margin" },
+  { id: 8, ticker: "FBTC", side: "sell", shares: 50,   price: 31,    tradedOn: "2026-12-01", note: "Demo — sold at a loss", account: "Margin" }
 ];
 /* Raise this whenever DEMO_TXS changes: a demo saved with an older
    sample (or before samples had a version) is replaced by the current
    one when the page opens. Version 2: the wallet buy is in Crypto, not
-   Margin (round 8). */
-var DEMO_SEED_VERSION = 2;
+   Margin (round 8). Version 3: eight trades, with IBIT in two accounts
+   and an FBTC loss in Margin (round 11). */
+var DEMO_SEED_VERSION = 3;
 
 /* Registered accounts first, then taxable ones. "Crypto" is Bitcoin
    bought directly, on an exchange or in your own wallet (not a fund). */
@@ -2800,7 +2814,7 @@ function holdingDetail(p, data) {
   });
   if (parts.length >= 2) {
     h += "<p class=\"small\" style=\"margin:8px 0 0\"><span class=\"dim\">By account:</span> " + parts.map(function (x) {
-      return esc((x.a || "Untagged") + " " + amountFmt(x.q.shares, isBtc)) + " &middot;&nbsp;<span class=\"mono\" style=\"color:var(--accent)\">" + esc(btcFmt(x.q.btcEquivalent)) + "</span>";
+      return esc((x.a || "Untagged") + "\u00a0" + amountFmt(x.q.shares, isBtc)) + " &middot;&nbsp;<span class=\"mono\" style=\"color:var(--accent)\">" + esc(btcFmt(x.q.btcEquivalent)) + "</span>";
     }).join("; ") + "</p>";
   }
   h += "<dl>" +

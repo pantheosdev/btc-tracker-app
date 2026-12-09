@@ -136,7 +136,8 @@
     border: 1px solid var(--control-border); background: transparent; color: var(--text);
     border-radius: 8px; padding: 8px 4px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; font-weight: 500; white-space: nowrap;
   }
-  .seg button[aria-pressed="true"] { background: var(--surface-2); }
+  /* A selected choice is filled, not only outlined: it reads at a glance. */
+  .seg button[aria-pressed="true"] { background: var(--cyan); border-color: var(--cyan); color: var(--accent-ink); font-weight: 700; }
   @media (max-width: 359px) { .seg button { font-size: 12px; padding: 8px 2px; } }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .stack1 { display: grid; grid-template-columns: 1fr; gap: 12px; }
@@ -146,14 +147,14 @@
   dl.stats dd { margin: 0; font-family: "IBM Plex Mono", ui-monospace, monospace; }
   ul.txs { list-style: none; margin: 0; padding: 0; }
   ul.txs li { border-top: 1px solid var(--border); padding: 10px 0; }
-  .tx-main { display: flex; align-items: center; gap: 10px; }
-  .tx-chips { margin: 6px 0 0; padding-left: 58px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .tx-main { display: flex; align-items: center; gap: 8px; }
+  .tx-chips { margin: 6px 0 0; padding-left: 50px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .tx-menu-btn {
     flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
     background: transparent; border: 1px solid var(--control-border); border-radius: 8px; color: var(--text);
   }
-  .tx-menu-btn[aria-expanded="true"] { border-color: var(--cyan); background: var(--surface-2); }
-  .tx-actions { margin: 10px 0 2px 58px; display: flex; flex-direction: column; gap: 8px; }
+  .tx-menu-btn[aria-expanded="true"] { border-color: var(--cyan); background: var(--cyan); color: var(--accent-ink); }
+  .tx-actions { margin: 10px 0 2px 50px; display: flex; flex-direction: column; gap: 8px; }
   .tx-act { min-height: 44px; padding: 0 12px; text-align: left; border-radius: 8px; border: 1px solid var(--control-border); background: transparent; color: var(--text); font-size: 14px; }
   .tx-act-danger { border-color: var(--danger-ink); color: var(--danger-ink); }
   .tx-acct { display: flex; align-items: center; gap: 10px; }
@@ -172,9 +173,6 @@
   h3.month { margin: 16px 0 6px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; }
   .topbar h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .04em; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
-  .chips button { flex: 1 1 auto; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--control-border); background: transparent; color: var(--text); font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; font-weight: 500; }
-  .chips button[aria-pressed="true"] { border: 2px solid var(--cyan); background: var(--surface-2); font-weight: 700; }
   .sum-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
   .sum-val { margin: 4px 0 0; font-family: "IBM Plex Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
   .hold-wrap { margin-top: 12px; overflow-x: auto; }
@@ -187,7 +185,15 @@
   table.hold tfoot th, table.hold tfoot td { border-bottom: none; border-top: 1px solid var(--dim); font-weight: 600; }
   table.hold tr.sel > * { background: var(--surface-2); }
   .hold-pick { width: 100%; min-height: 48px; padding: 4px 6px; border: none; border-radius: 0; background: transparent; color: var(--text); text-align: left; font-family: "IBM Plex Mono", ui-monospace, monospace; }
-  .hold-pick[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--cyan); }
+  .hold-pick[aria-pressed="true"] { box-shadow: inset 4px 0 0 var(--cyan); }
+  .hold-pick[aria-pressed="true"] .hold-tk { color: var(--cyan); }
+  /* Accounts card: same table, plain row labels, a share bar per row. */
+  table.acct tbody th { padding: 8px 6px; }
+  .acct-bar { display: block; height: 4px; margin-top: 5px; border-radius: 2px; background: var(--border); overflow: hidden; }
+  .acct-bar i { display: block; height: 100%; min-width: 2px; border-radius: 2px; background: var(--dim); }
+  .nw { white-space: nowrap; }
+  @media (min-width: 361px) { table.hold thead th { white-space: nowrap; } } /* narrower: a heading may wrap, the table still fits */
+  .tx-line > span { display: inline-block; }
   .hold-tk { display: block; font-size: 13px; font-weight: 700; }
   .hold-sub { display: block; font-size: 10px; font-weight: 400; color: var(--dim); }
   .num-sub { display: block; font-size: 10px; }
@@ -204,11 +210,13 @@
   .data-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
   @media (max-width: 420px) { .tx-actions { margin-left: 0; } }
   @media (max-width: 360px) { main { padding: 0 12px 48px; } .card, .panel-held { padding: 12px !important; } table.hold { font-size: 11px; } #heroBtc { font-size: 32px !important; } }
+  /* One line: what this is, and the way out. */
   #demoBanner {
-    display: none; margin: 16px 0 0; padding: 12px 16px; border-radius: var(--radius);
-    border: 1px dashed var(--dim); color: var(--text); background: var(--surface);
+    display: none; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 12px 0 0; padding: 5px 5px 5px 12px;
+    border-radius: var(--radius); border: 1px dashed var(--dim); color: var(--text); background: var(--surface);
   }
-  #demoBanner strong { color: var(--text); text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
+  #demoBanner .demo-text { flex: 1 1 auto; min-width: 0; font-size: 14px; color: var(--dim); }
+  #exitDemoBtn { min-height: 44px; padding: 0 16px; margin-left: auto; }
   .notice { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; background: var(--surface); }
   details.review { margin-top: 28px; }
   details.review summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 12px; font-weight: 600; list-style: none; }
@@ -232,7 +240,7 @@
   .stat-label { font-family:"IBM Plex Mono",monospace; font-size:10px; text-transform:uppercase; letter-spacing:.16em; color:var(--dim); margin:0; }
   .panel-held .display { overflow-wrap: anywhere; }
   .chip-held { display:inline-flex; align-items:center; gap:4px; border:1px solid var(--accent); color:var(--accent); border-radius:999px; padding:2px 8px; font-family:"IBM Plex Mono",monospace; font-size:10px; font-weight:600; }
-  .pill-side { display:inline-flex; justify-content:center; width:48px; flex:none; border:1px solid; border-radius:999px; padding:4px 8px; font-family:"IBM Plex Mono",monospace; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+  .pill-side { display:inline-flex; justify-content:center; width:42px; flex:none; border:1px solid; border-radius:999px; padding:4px 2px; font-family:"IBM Plex Mono",monospace; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
   a { color: var(--cyan); }
   .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 </style>
@@ -244,11 +252,9 @@
     <button type="button" class="btn-ghost mono" id="refreshBtn" aria-label="Refresh prices now" style="font-size:13px;font-weight:500;padding:0 14px">&#8635; Refresh</button>
   </header>
   <div id="demoBanner" role="status">
-    <strong>Demo</strong>
-    <p style="margin:6px 0 0">Sample data only.</p>
-    <div class="row-actions" style="margin-top:10px">
-      <button type="button" class="btn-accent" id="exitDemoBtn">Exit demo</button>
-    </div>
+    <span class="tag tag-demo">Demo</span>
+    <span class="demo-text">Sample data</span>
+    <button type="button" class="btn-accent" id="exitDemoBtn">Exit demo</button>
   </div>
 
   <!-- Recovery banner: shown only when saved data was damaged and
@@ -270,10 +276,6 @@
   <div id="saveBanner" role="alert" style="display:none;border:1px solid var(--warn);border-radius:8px;padding:12px 16px;margin-top:16px">
     <p style="margin:0;font-size:14px" id="saveBannerText"></p>
   </div>
-
-  <!-- Account view: every figure below is for the account picked here -->
-  <div id="acctFilter" class="chips" role="group" aria-label="Show account" style="display:none"></div>
-  <p class="small dim" id="viewNote" role="status" style="margin:0"></p>
 
   <!-- Summary: BTC held (fixed at purchase), its difference since purchase, worth and profit today -->
   <section aria-label="Summary" class="panel-held" id="summary" style="margin-top:16px">
@@ -301,11 +303,17 @@
 
   <p class="dim" id="loadingNote" style="padding:24px 0;text-align:center;font-size:14px">Loading&hellip;</p>
 
-  <!-- Holdings: one row per asset in the account view, with a details panel -->
+  <!-- Holdings: one row per asset, with a details panel -->
   <section aria-labelledby="holdingsH" class="card" id="holdingsSection" style="display:none;margin-top:20px">
     <h2 class="display" id="holdingsH" style="font-size:14px;margin:0">Holdings</h2>
     <div id="distBody"></div>
     <div id="positions"></div>
+  </section>
+
+  <!-- Accounts: how the holdings split across accounts (two or more) -->
+  <section aria-labelledby="accountsH" class="card" id="accountsSection" style="display:none;margin-top:20px">
+    <h2 class="display" id="accountsH" style="font-size:14px;margin:0">Accounts</h2>
+    <div id="accountsBody"></div>
   </section>
 
   <!-- History: trades by month, newest first; each row's ⋯ menu holds Edit ₿, the account and Delete -->
@@ -662,7 +670,7 @@ var REVIEW_PROMPT = [
   "   Coinbase fails too is BTC flagged stale with the last good value kept.",
   "6. DEMO MODE. The demo is now a small deterministic seed of five trades, same values every",
   "   time: IBIT buy 100 @ $30 (RRSP, 2026-11-09), IBIT buy 50 @ $28 (RRSP, 2026-11-16), FBTC",
-  "   buy 100 @ CA$30 (TFSA, 2026-11-10), wallet BTC buy 0.01 @ $60,000 (Margin, 2026-11-18)",
+  "   buy 100 @ CA$30 (TFSA, 2026-11-10), wallet BTC buy 0.01 @ $60,000 (Crypto, 2026-11-18)",
   "   and IBIT sell 50 @ $32 (RRSP, 2026-12-01; funded by the two RRSP buys before it). The",
   "   demo's ETF buys lock from the real closes on those weekday dates like any buy.",
   "   Expected figures, which you must check live: IBIT 100 shares after the sell, average",
@@ -675,8 +683,9 @@ var REVIEW_PROMPT = [
   "   2026-11-10 close CA$34.34, USD/CAD 1.4136, BTC $73,704.09 gave 0.032960 BTC). The seed",
   "   must be identical every time you enter demo, with no randomness and no dates that depend",
   "   on today. Sample data must live under a separate storage key, be visibly labelled as",
-  "   demo everywhere it matters (banner, summary, the Holdings heading,",
-  "   the History heading, the wallet buy's note), and exiting demo must wipe the sample",
+  "   demo everywhere it matters (a one-line banner with Exit demo, the summary, the",
+  "   Holdings, Accounts and History headings, the wallet buy's note; the Your data card's",
+  "   button reads Exit demo and works), and exiting demo must wipe the sample",
   "   data completely while leaving the real ledger byte-for-byte untouched. Confirm",
   "   export/import are not reachable from demo mode: pick an import file, THEN enter demo —",
   "   the pending import confirmation must disappear and nothing may be written; also try",
@@ -691,8 +700,8 @@ var REVIEW_PROMPT = [
   "   validate every row (ticker IBIT, FBTC or BTC; side; positive shares/price within limits",
   "   — at most 1,000,000 shares/BTC and a price of at most 1,000,000 — for BTC rows the",
   "   'shares' field is the BTC amount; real calendar date; note length; account, when",
-  "   present, one of RRSP/TFSA/Margin/",
-  "   FHSA), re-check the sell funding rule across the whole file, import nothing on any",
+  "   present, one of RRSP/TFSA/FHSA/",
+  "   Margin/Crypto), re-check the sell funding rule across the whole file, import nothing on any",
   "   error, and ask for confirmation before replacing existing data. Probe with: malformed",
   "   JSON, the JSON value null, a bad ticker, a bad lock (a buy whose",
   "   btcQty is a string, zero or negative, or that has a btcQty but no positive costUsd,",
@@ -813,8 +822,9 @@ var REVIEW_PROMPT = [
   "   3.26:1 and 4.72:1 on --bg, which must be at least 3:1 (WCAG 1.4.11, the edge that shows",
   "   where a field is) for every input, the date box, the Account picker and the review text",
   "   box, on the card or box each sits on; outlined buttons use the same colour, so check",
-  "   them too, and check that a selected choice still stands apart (2px cyan outline, bold,",
-  "   lighter fill) from the unselected ones;",
+  "   them too. A selected choice (asset, account, Buy/Sell, an open ⋯ menu) is filled cyan",
+  "   with dark ink, bold (ink on cyan 7.67:1; the fill 6.55:1 on --surface), so it must",
+  "   stand apart from the outlined unselected ones at a glance, not by hue alone;",
   "   bar slices IBIT 6.99:1, FBTC 3.06:1, BTC 5.17:1 on --surface. Report any failing pair with",
   "   hex values and the element. Also judge distinctness: gain vs loss, and the three",
   "   bar slices, for colour-blind readers (simulate protanopia/deuteranopia/tritanopia and",
@@ -828,12 +838,15 @@ var REVIEW_PROMPT = [
   "   non-trading-day chip, the Edit ₿ box, the Clear-all box, the Holdings table and an open",
   "   ⋯ menu must not overflow at 390px (at 320px a Holdings table with seven-figure amounts",
   "   may scroll inside its own box, never the page). PAGE LAYOUT, top to bottom: the title",
-  "   and Refresh; the account-view chips; the summary (BTC held with its difference since",
+  "   and Refresh; in demo, a one-line demo banner; the summary (BTC held with its difference since",
   "   purchase, worth, profit, average entry, realized, and at its foot the market strip:",
   "   BTC/USD live and USD/CAD daily); + Add trade; Holdings (a distribution bar, one table",
-  "   row per asset in the view with worth and profit in USD, a total row, the selected",
+  "   row per asset with worth and profit in USD, a total row, the selected",
   "   asset's details in its own currency, and closed positions with their realized",
-  "   result); History by month; Your data; Review prompt. Where this brief says \"hero\" it",
+  "   result); Accounts (shown when two or more accounts hold something: one row per",
+  "   account, largest worth first, with its assets, BTC held, worth with its share of the",
+  "   total and a bar, and profit); History by month; Your data; Review prompt. Where this",
+  "   brief says \"hero\" it",
   "   means the summary, and \"card\" means a Holdings row with its details panel.",
   "10. EMPTY, UNLOCKED, PARTIAL AND JUST-CLEARED STATES. The placeholder rule in this item",
   "    applies to the UNLOCKED case only: with a buy whose fixed figures are not yet locked,",
@@ -850,7 +863,7 @@ var REVIEW_PROMPT = [
   "    missing), the BTC-basis P&L shows a plain \"—\", NOT the \"not yet available\"",
   "    placeholder. Also probe a CLOSED ledger: buy a position, then sell it in full. The",
   "    closed position's realized P&L must stay visible under Holdings (listed as Closed with",
-  "    its realized result, also in its account's view) — not only in the summary's Realized",
+  "    its realized result) — not only in the summary's Realized",
   "    figure — and the summary's since-purchase line and profit must show a",
   "    plain final \"—\": nothing is pending on a closed position, so \"not yet available\" there",
   "    is a defect. PARTIAL ENTRIES: a half-filled form (shares only; shares and price but no",
@@ -910,7 +923,8 @@ var REVIEW_PROMPT = [
   "    A sell larger than the current holding must show a warning in the preview, not negative",
   "    figures. With feeds down, the preview must say the trade-date prices can't be loaded",
   "    and show \"—\" for BTC fields, not a number.",
-  "14. ACCOUNT TAGS. A trade may carry an account — RRSP, TFSA, Margin or FHSA — or be",
+  "14. ACCOUNT TAGS. A trade may carry an account — RRSP, TFSA, FHSA, Margin or Crypto",
+  "    (Bitcoin bought directly, on an exchange or in your own wallet) — or be",
   "    untagged. The form's step 1 (\"Asset and account\") has the account picker, under its",
   "    own \"Account\" label, beside the asset choice; \"+ Add trade\" sits right under the",
   "    summary. History lists trades by trade date, newest first (same date: last entered",
@@ -924,14 +938,17 @@ var REVIEW_PROMPT = [
   "    the preview and its oversell guard run on the selected account's bucket; retagging a",
   "    buy that funds a later sell in its old account must be refused when it would leave",
   "    that sell in its old account without the buys to cover it, as must retagging a",
-  "    sell into an account with no buys to cover it. ACCOUNT VIEW: chips above the summary",
-  "    (All, then each account that has trades, then Untagged if any; hidden while there is",
-  "    only one) scope every figure — summary, Holdings and History — to one account,",
-  "    computed from that account's trades alone. Check that each account's figures equal",
-  "    its bucket maths and that the accounts add up to All. The view is never stored (a",
-  "    reload or a mode switch shows All); it returns to All, with a note saying why, when",
-  "    the viewed account loses its last trade or a trade is saved or moved out of it; and",
-  "    \"+ Add trade\" starts in the viewed account (Untagged under All). Trades entered",
+  "    sell into an account with no buys to cover it. ACCOUNTS SECTION: there is no per-account",
+  "    view; every figure on the page covers all accounts. Between Holdings and History, an",
+  "    Accounts section (shown when two or more accounts, Untagged included, hold something)",
+  "    lists each such account, largest worth first: its assets, BTC held, worth in USD with",
+  "    its share of the total (and a bar), and profit. Check that each row equals that",
+  "    account's bucket maths, that the rows add up to the summary and the shares to 100%,",
+  "    and that an account with an unlocked buy shows \"—\" with a not-yet-available badge",
+  "    for BTC held, never a partial sum. FORM DEFAULTS: \"+ Add trade\" starts Untagged for",
+  "    an ETF; choosing BTC while Untagged selects Crypto, choosing an ETF while Crypto is",
+  "    selected goes back to Untagged, and an account picked by hand otherwise stays; after",
+  "    a save the account returns to that default for the asset. Trades entered",
   "    before tagging existed",
   "    stay untagged; nothing is auto-assigned. A retag never applies silently: choosing a",
   "    new account in a row's menu first shows the retag's effect on the headline",
@@ -1202,11 +1219,15 @@ var DEMO_TXS = [
   { id: 1, ticker: "IBIT", side: "buy",  shares: 100,  price: 30,    tradedOn: "2026-11-09", note: "Demo", account: "RRSP" },
   { id: 2, ticker: "IBIT", side: "buy",  shares: 50,   price: 28,    tradedOn: "2026-11-16", note: "Demo", account: "RRSP" },
   { id: 3, ticker: "FBTC", side: "buy",  shares: 100,  price: 30,    tradedOn: "2026-11-10", note: "Demo", account: "TFSA" },
-  { id: 4, ticker: "BTC",  side: "buy",  shares: 0.01, price: 60000, tradedOn: "2026-11-18", note: "Demo — wallet", account: "Margin" },
+  { id: 4, ticker: "BTC",  side: "buy",  shares: 0.01, price: 60000, tradedOn: "2026-11-18", note: "Demo — wallet", account: "Crypto" },
   { id: 5, ticker: "IBIT", side: "sell", shares: 50,   price: 32,    tradedOn: "2026-12-01", note: "Demo", account: "RRSP" }
 ];
 
-var ACCOUNT_LIST = ["RRSP", "TFSA", "Margin", "FHSA"];
+/* Registered accounts first, then taxable ones. "Crypto" is Bitcoin
+   bought directly, on an exchange or in your own wallet (not a fund). */
+var ACCOUNT_LIST = ["RRSP", "TFSA", "FHSA", "Margin", "Crypto"];
+// The account the form starts with for an asset.
+function defaultAccount(ticker) { return ticker === "BTC" ? "Crypto" : null; }
 /* Smallest amount the form accepts, per asset: 1 satoshi for wallet
    BTC, 0.0001 shares for an ETF (shares are shown with 4 decimals, so
    no accepted amount ever displays as 0.0000). An import lists smaller
@@ -1461,6 +1482,14 @@ function localTime(iso) {
   var d = new Date(iso);
   if (isNaN(d.getTime())) return "—";
   return d.toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+// A check's time, with its date only when it was not today.
+function checkedTime(iso) {
+  if (!iso) return "—";
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return "—";
+  if (d.toDateString() !== new Date().toDateString()) return localTime(iso);
+  return d.toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" });
 }
 function todayLocal() {
   var d = new Date();
@@ -1735,7 +1764,7 @@ function refreshAll() {
 var TICKERS = {
   IBIT: { name: "iShares Bitcoin Trust", currency: "USD" },
   FBTC: { name: "Fidelity Advantage Bitcoin ETF", currency: "CAD" },
-  BTC: { name: "Bitcoin — held in your own wallet", currency: "USD" }
+  BTC: { name: "Bitcoin — held directly, not through a fund", currency: "USD" }
 };
 
 function assertSellsFunded(txs, ticker) {
@@ -2466,63 +2495,10 @@ function staleBadge(label) { return "<span class=\"badge\">" + label + "</span>"
 var CONFIRM_ARM_MS = 450; // a confirm button ignores clicks this soon after it appears (double-click safety)
 var formState = { armedAt: 0, savedAt: 0, open: null, ticker: "IBIT", account: null, side: "buy", confirmingDeleteId: null, deleteError: null, formError: null, tagErrorId: null, tagError: null, pendingTag: null, manualEdit: null, menuId: null };
 
-/* ---------------- account view ----------------
-   Which account the page shows: "ALL", an account name, or "NONE" for
-   untagged trades. Every figure on the page (summary, Holdings,
-   History) is computed by buildPortfolio from that account's trades
-   alone, so an account's figures are exactly its own bucket math. The
-   view is a way of looking, not data: it lives in memory only and goes
-   back to All on a reload or a mode switch. */
-var viewState = { mode: null, account: "ALL", hold: null, note: "" };
-function viewKey(acct) { return acct == null ? "NONE" : acct; }
-function viewLabel(key) { return key === "ALL" ? "All accounts" : key === "NONE" ? "Untagged" : key; }
-function viewAccounts(txs) {
-  var keys = ACCOUNT_LIST.filter(function (a) { return txs.some(function (t) { return accountOf(t) === a; }); });
-  if (txs.some(function (t) { return accountOf(t) == null; })) keys.push("NONE");
-  return keys;
-}
-function inView(t) { return viewState.account === "ALL" || viewKey(accountOf(t)) === viewState.account; }
-function viewIsSplit() { return viewAccounts(activeTxs()).length >= 2; }
-// The account a new trade starts with: the one being viewed (Untagged under All).
-function viewFormAccount() { return viewState.account === "ALL" || viewState.account === "NONE" ? null : viewState.account; }
-function syncView(txs) {
-  if (viewState.mode !== mode) { viewState.mode = mode; viewState.account = "ALL"; viewState.hold = null; viewState.note = ""; }
-  if (viewState.account === "ALL") return;
-  var keys = viewAccounts(txs);
-  if (keys.length >= 2 && keys.indexOf(viewState.account) >= 0) return;
-  viewState.note = keys.indexOf(viewState.account) < 0 && txs.length ? "No trades left in " + viewLabel(viewState.account) + " — showing all accounts." : "";
-  viewState.account = "ALL";
-}
-/* A trade saved or moved out of the account being viewed would vanish
-   from view: show all accounts instead, and say so. */
-function showTradeInView(tx, verb) {
-  if (!tx || inView(tx)) { viewState.note = ""; return; }
-  viewState.note = verb + " " + viewLabel(viewKey(accountOf(tx))) + " — showing all accounts.";
-  viewState.account = "ALL";
-}
-function renderFilter(txs) {
-  var box = $("acctFilter");
-  var keys = viewAccounts(txs);
-  if (keys.length < 2) { box.style.display = "none"; box.innerHTML = ""; }
-  else {
-    box.innerHTML = ["ALL"].concat(keys).map(function (k) {
-      return "<button type=\"button\" data-view=\"" + k + "\" aria-pressed=\"" + (viewState.account === k) + "\">" + (k === "ALL" ? "All" : esc(viewLabel(k))) + "</button>";
-    }).join("");
-    box.style.display = "flex";
-    box.querySelectorAll("[data-view]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var k = b.getAttribute("data-view");
-        viewState.account = k; viewState.hold = null; viewState.note = "";
-        closeRowMenus();
-        render();
-        var nb = document.querySelector("#acctFilter [data-view=\"" + k + "\"]"); if (nb) nb.focus();
-      });
-    });
-  }
-  var note = $("viewNote");
-  note.textContent = viewState.note;
-  note.style.margin = viewState.note ? "8px 0 0" : "0";
-}
+/* Which Holdings row's details are shown: in memory only, and back to
+   the first row on a reload or a mode switch. */
+var viewState = { mode: null, hold: null };
+function syncView() { if (viewState.mode !== mode) { viewState.mode = mode; viewState.hold = null; } }
 /* History rows: one ⋯ menu open at a time. A row's menu also stays open
    while one of its confirmations (delete, retag, Edit ₿) is showing. */
 function rowMenuOpen(id) {
@@ -2662,8 +2638,8 @@ function renderMarket() {
   $("btcStrip").innerHTML = btcQs ? esc(money(btcQs.price, "USD")) + " " + pnlHtml(btcQs.changePercent) + btcViaHtml() + (quoteStale("BTC") ? staleBadge("stale") : "") : "—";
   $("fxRate").textContent = fxQ && fxQ.price != null ? fxQ.price.toFixed(4) : "—";
   $("fxStale").innerHTML = fxQ && (isFxStale(fxQ) || feedState.failed.USDCAD) ? staleBadge("stale rate") : "";
-  $("fxAsOf").textContent = "Daily rate for " + fxRateDateLabel(fxQ ? fxQ.asOf : null) +
-    " · checked " + localTime(fxQ ? fxQ.fetchedAt : null);
+  $("fxAsOf").textContent = "Rate of " + fxRateDateLabel(fxQ ? fxQ.asOf : null) +
+    " · checked " + checkedTime(fxQ ? fxQ.fetchedAt : null);
   var err = $("feedError");
   if (feedState.lastError) { err.style.display = "block"; err.textContent = feedState.lastError; }
   else err.style.display = "none";
@@ -2688,7 +2664,7 @@ function renderHero(data, hasTx) {
   // fully closed ledger nothing will arrive, so the entry and ₿ P&L
   // show their final plain "—" instead.
   var anyHeld = data.positions.some(function (p) { return p.shares > 0; });
-  $("heroScope").textContent = "BTC held" + (viewIsSplit() ? " · " + viewLabel(viewState.account) : "");
+  $("heroScope").textContent = "BTC held";
   $("heroBtc").textContent = hasTx ? btcFmt(t.btcEquivalent) : "—";
   var pending = t.btcEquivalent == null && hasTx;
   $("heroPending").innerHTML = (mode === "demo" ? "<span class=\"tag tag-demo\">Demo</span>" : "") +
@@ -2740,7 +2716,7 @@ function renderHero(data, hasTx) {
    the table with their realized result. */
 function profitCell(usd, pct) {
   if (usd == null) return "—";
-  return "<span class=\"" + pnlCls(cents0(usd)) + "\">" + esc(signedMoney(usd, "USD")) + "</span><span class=\"num-sub\">" + pnlHtml(pct) + "</span>";
+  return "<span class=\"nw " + pnlCls(cents0(usd)) + "\">" + esc(signedMoney(usd, "USD")) + "</span><span class=\"num-sub nw\">" + pnlHtml(pct) + "</span>";
 }
 function holdAccounts(data, txs, ticker, open) {
   var names = [];
@@ -2792,20 +2768,18 @@ function renderHoldings(data, txs) {
   var closed = data.positions.filter(function (p) { return p.shares <= 0 && traded[p.ticker]; });
   if (!rows.length && !closed.length) { sec.style.display = "none"; $("positions").innerHTML = ""; return; }
   sec.style.display = "block";
-  var split = viewIsSplit();
-  $("holdingsH").innerHTML = "Holdings" + (split ? " <span class=\"dim\">&middot; " + esc(viewLabel(viewState.account)) + "</span>" : "") +
-    (mode === "demo" ? " <span class=\"tag tag-demo\">Demo</span>" : "");
+  $("holdingsH").innerHTML = "Holdings" + (mode === "demo" ? " <span class=\"tag tag-demo\">Demo</span>" : "");
   var sel = rows.some(function (p) { return p.ticker === viewState.hold; }) ? viewState.hold : (rows[0] ? rows[0].ticker : null);
   var h = "";
   if (rows.length) {
-    h += "<div class=\"hold-wrap\"><table class=\"hold\"><caption class=\"sr-only\">Holdings" + (split ? " in " + esc(viewLabel(viewState.account)) : "") + ". Worth and profit in US dollars.</caption>" +
+    h += "<div class=\"hold-wrap\"><table class=\"hold\"><caption class=\"sr-only\">Holdings. Worth and profit in US dollars.</caption>" +
       "<thead><tr><th scope=\"col\">Asset</th><th scope=\"col\">&#8383; held</th><th scope=\"col\">Worth USD</th><th scope=\"col\">Profit USD</th></tr></thead><tbody>";
     rows.forEach(function (p) {
       var on = p.ticker === sel;
       h += "<tr" + (on ? " class=\"sel\"" : "") + "><th scope=\"row\"><button type=\"button\" class=\"hold-pick\" data-hold=\"" + p.ticker + "\" aria-pressed=\"" + on + "\" aria-controls=\"holdDetail\">" +
         "<span class=\"hold-tk\">" + p.ticker + "</span><span class=\"hold-sub\">" + esc(holdAccounts(data, txs, p.ticker, true)) + "</span></button></th>" +
         (p.btcEquivalent != null ? "<td style=\"color:var(--accent)\">" + esc(amountFmt(p.btcEquivalent, true)) + "</td>" : "<td>—<span class=\"badge badge-sm\">Not yet available</span></td>") +
-        "<td>" + esc(money(p.marketValueUsd, "USD")) + (quoteStale(p.ticker) ? "<span class=\"badge badge-sm\">stale</span>" : "") + "</td>" +
+        "<td><span class=\"nw\">" + esc(money(p.marketValueUsd, "USD")) + "</span>" + (quoteStale(p.ticker) ? "<span class=\"badge badge-sm\">stale</span>" : "") + "</td>" +
         "<td>" + profitCell(p.unrealizedPnlUsd, p.unrealizedPnlPct) + "</td></tr>";
     });
     h += "</tbody>";
@@ -2813,11 +2787,11 @@ function renderHoldings(data, txs) {
       var t = data.totals;
       h += "<tfoot><tr><th scope=\"row\">Total</th>" +
         (t.btcEquivalent != null ? "<td style=\"color:var(--accent)\">" + esc(amountFmt(t.btcEquivalent, true)) + "</td>" : "<td>—</td>") +
-        "<td>" + esc(money(t.valueUsd, "USD")) + "</td><td>" + profitCell(t.unrealizedPnlUsd, t.unrealizedPnlPct) + "</td></tr></tfoot>";
+        "<td><span class=\"nw\">" + esc(money(t.valueUsd, "USD")) + "</span></td><td>" + profitCell(t.unrealizedPnlUsd, t.unrealizedPnlPct) + "</td></tr></tfoot>";
     }
     h += "</table></div>";
+    if (rows.length >= 2) h += "<p class=\"small dim\" style=\"margin:8px 0 0\">Select an asset to see its details below.</p>";
     h += holdingDetail(rows.filter(function (p) { return p.ticker === sel; })[0], data);
-    if (rows.length >= 2) h += "<p class=\"small dim\" style=\"margin:8px 0 0\">Select an asset in the table to see its details here.</p>";
   }
   if (closed.length) {
     // Closed positions: no shares left, but the realized result is the
@@ -2839,13 +2813,44 @@ function renderHoldings(data, txs) {
   });
 }
 
+/* Accounts: how the holdings split across accounts. One row per account
+   that holds something (Untagged included), largest worth first, each
+   from its own bucket maths: its assets, BTC held, worth with its share
+   of the total, and profit. Shown when two or more accounts hold
+   something; with one, Holdings already names it on every row. */
+function renderAccounts(data) {
+  var sec = $("accountsSection");
+  var rows = data.accounts.filter(function (a) { return a.positions.some(function (p) { return p.shares > 0; }); });
+  if (rows.length < 2) { sec.style.display = "none"; $("accountsBody").innerHTML = ""; return; }
+  sec.style.display = "block";
+  $("accountsH").innerHTML = "Accounts" + (mode === "demo" ? " <span class=\"tag tag-demo\">Demo</span>" : "");
+  // totals.valueUsd is null unless every holding is priced: only then do
+  // the shares add up to 100%, and only then are the rows ordered by worth.
+  var total = data.totals.valueUsd;
+  var priced = total != null && total > 0 && rows.every(function (a) { return a.totals.valueUsd != null; });
+  if (priced) rows = rows.slice().sort(function (x, y) { return y.totals.valueUsd - x.totals.valueUsd; });
+  var h = "<div class=\"hold-wrap\"><table class=\"hold acct\"><caption class=\"sr-only\">Accounts. Each account's BTC held, worth with its share of the total, and profit, in US dollars.</caption>" +
+    "<thead><tr><th scope=\"col\">Account</th><th scope=\"col\">&#8383; held</th><th scope=\"col\">Worth USD</th><th scope=\"col\">Profit USD</th></tr></thead><tbody>";
+  rows.forEach(function (a) {
+    var t = a.totals, name = a.account || "Untagged";
+    var assets = a.positions.filter(function (p) { return p.shares > 0; }).map(function (p) { return p.ticker; }).join(" + ");
+    var pct = priced ? (t.valueUsd / total) * 100 : null;
+    h += "<tr data-acct-row=\"" + esc(name) + "\"><th scope=\"row\"><span class=\"hold-tk\">" + esc(name) + "</span><span class=\"hold-sub\">" + esc(assets) + "</span>" +
+      (pct != null ? "<span class=\"acct-bar\" aria-hidden=\"true\"><i style=\"width:" + pct.toFixed(2) + "%\"></i></span>" : "") + "</th>" +
+      (t.btcEquivalent != null ? "<td style=\"color:var(--accent)\">" + esc(amountFmt(t.btcEquivalent, true)) + "</td>" : "<td>—<span class=\"badge badge-sm\">Not yet available</span></td>") +
+      "<td><span class=\"nw\">" + esc(t.valueUsd != null ? money(t.valueUsd, "USD") : "—") + "</span>" +
+      (pct != null ? "<span class=\"num-sub dim nw\">" + pct.toFixed(1) + "%<span class=\"sr-only\"> of the total worth</span></span>" : "") + "</td>" +
+      "<td>" + profitCell(t.unrealizedPnlUsd, t.unrealizedPnlPct) + "</td></tr>";
+  });
+  $("accountsBody").innerHTML = h + "</tbody></table></div>";
+}
+
 function renderForm(hasTx) {
   if (formState.open == null) formState.open = !hasTx;
   var wrap = $("formWrap");
   if (!formState.open) {
     wrap.innerHTML = "<button type=\"button\" class=\"btn-accent\" id=\"openFormBtn\" style=\"width:100%;font-size:16px;padding:12px\">+ Add trade</button>";
-    // A new trade starts in the account being viewed (Untagged under All).
-    $("openFormBtn").addEventListener("click", function () { formState.open = true; formState.account = viewFormAccount(); renderForm(hasTx); });
+    $("openFormBtn").addEventListener("click", function () { formState.open = true; formState.account = defaultAccount(formState.ticker); renderForm(hasTx); });
     return;
   }
   var cur = formState.ticker === "FBTC" ? "CAD" : "USD";
@@ -2853,21 +2858,17 @@ function renderForm(hasTx) {
   var h = "<form class=\"card\" id=\"txForm\"><h2 class=\"display\" style=\"font-size:16px;margin:0\">Add</h2>";
   h += "<p class=\"stat-label\" style=\"margin-top:16px\">1 &middot; Asset and account</p><div class=\"seg seg3\" role=\"group\" aria-label=\"Ticker\" style=\"margin-top:6px\">";
   ["IBIT", "FBTC", "BTC"].forEach(function (t) {
-    h += "<button type=\"button\" data-ticker=\"" + t + "\" aria-pressed=\"" + (formState.ticker === t) + "\" style=\"" +
-      (formState.ticker === t ? "border-color:var(--cyan);border-width:2px;font-weight:700" : "") + "\">" + t + " · " + (t === "FBTC" ? "CAD" : "USD") + "</button>";
+    h += "<button type=\"button\" data-ticker=\"" + t + "\" aria-pressed=\"" + (formState.ticker === t) + "\">" + t + " · " + (t === "FBTC" ? "CAD" : "USD") + "</button>";
   });
   h += "</div>";
   h += "<p class=\"small dim\" style=\"margin:12px 0 0\">Account</p><div class=\"seg seg3\" role=\"group\" aria-label=\"Account\" style=\"margin-top:6px\">";
   ACCOUNT_LIST.concat([null]).forEach(function (a) {
-    h += "<button type=\"button\" data-account=\"" + (a || "") + "\" aria-pressed=\"" + (formState.account === a) + "\" style=\"" +
-      (formState.account === a ? "border-color:var(--cyan);border-width:2px;font-weight:700" : "") + "\">" + (a || "Untagged") + "</button>";
+    h += "<button type=\"button\" data-account=\"" + (a || "") + "\" aria-pressed=\"" + (formState.account === a) + "\">" + (a || "Untagged") + "</button>";
   });
   h += "</div>";
   h += "<p class=\"stat-label\" style=\"margin-top:16px\">2 &middot; Side</p><div class=\"seg\" role=\"group\" aria-label=\"Buy or sell\" style=\"margin-top:6px\">";
   ["buy", "sell"].forEach(function (s) {
-    var col = "var(--cyan)"; // the selected-choice colour, as for asset and account
-    h += "<button type=\"button\" data-side=\"" + s + "\" aria-pressed=\"" + (formState.side === s) + "\" style=\"" +
-      (formState.side === s ? "border-color:" + col + ";border-width:2px;font-weight:700" : "") + ";text-transform:capitalize\">" + (formState.side === s ? "✓ " : "") + s + "</button>";
+    h += "<button type=\"button\" data-side=\"" + s + "\" aria-pressed=\"" + (formState.side === s) + "\" style=\"text-transform:capitalize\">" + s + "</button>";
   });
   h += "</div>";
   h += "<p class=\"stat-label\" style=\"margin-top:16px\">3 &middot; Trade</p><div class=\"grid2\" style=\"margin-top:6px\">" +
@@ -2896,7 +2897,15 @@ function renderForm(hasTx) {
   ["fShares", "fPrice", "fDate", "fNote"].forEach(function (id) { $(id).addEventListener("input", saveDraft); });
 
   wrap.querySelectorAll("[data-ticker]").forEach(function (b) {
-    b.addEventListener("click", function () { formState.ticker = b.getAttribute("data-ticker"); renderForm(hasTx); });
+    b.addEventListener("click", function () {
+      var tk = b.getAttribute("data-ticker");
+      // Bitcoin bought directly belongs in Crypto, an ETF never does: the
+      // untouched default follows the asset, a deliberate pick stays.
+      if (tk === "BTC" && formState.account == null) formState.account = "Crypto";
+      else if (tk !== "BTC" && formState.account === "Crypto") formState.account = null;
+      formState.ticker = tk;
+      renderForm(hasTx);
+    });
   });
   wrap.querySelectorAll("[data-account]").forEach(function (b) {
     b.addEventListener("click", function () { formState.account = b.getAttribute("data-account") || null; renderForm(hasTx); });
@@ -2967,12 +2976,9 @@ function renderForm(hasTx) {
     formState.formError = null;
     formState.draft = null;
     formState.savedAt = Date.now();
-    // A trade saved outside the account being viewed switches the view
-    // to All accounts (and says so), so it never vanishes from sight.
-    showTradeInView(candidate, "Saved to");
-    // Back to the viewed account (Untagged under All): the next trade
-    // never silently inherits the account picked for this one.
-    formState.account = viewFormAccount();
+    // Back to the asset's default account: the next trade never silently
+    // inherits the account picked for this one.
+    formState.account = defaultAccount(formState.ticker);
     render();
     lockPending();
   });
@@ -3112,9 +3118,8 @@ function renderTxs(data) {
   var section = $("txSection");
   if (!all.length) { section.style.display = "none"; $("txList").innerHTML = ""; return; }
   section.style.display = "block";
-  section.querySelector("h2").innerHTML = "History" + (viewIsSplit() ? " <span class=\"dim\">&middot; " + esc(viewLabel(viewState.account)) + "</span>" : "") +
-    (mode === "demo" ? " <span class=\"tag tag-demo\">Demo</span>" : "");
-  var sorted = all.filter(inView).sort(function (a, b) { return a.tradedOn < b.tradedOn ? 1 : a.tradedOn > b.tradedOn ? -1 : b.id - a.id; });
+  section.querySelector("h2").innerHTML = "History" + (mode === "demo" ? " <span class=\"tag tag-demo\">Demo</span>" : "");
+  var sorted = all.slice().sort(function (a, b) { return a.tradedOn < b.tradedOn ? 1 : a.tradedOn > b.tradedOn ? -1 : b.id - a.id; });
   var h = "", month = null;
   sorted.forEach(function (tx) {
     var m = monthLabel(tx.tradedOn);
@@ -3129,7 +3134,7 @@ function renderTxs(data) {
     var what = tx.side + " " + line + " on " + tx.tradedOn;
     h += "<li><div class=\"tx-main\">" +
       "<span class=\"pill-side\" style=\"color:var(--text);border-color:var(--dim)\">" + tx.side + "</span>" +
-      "<div style=\"flex:1;min-width:0\"><p class=\"mono\" style=\"margin:0;font-size:14px;overflow-wrap:anywhere\">" + esc(line) + "</p>" +
+      "<div style=\"flex:1;min-width:0\"><p class=\"mono tx-line\" style=\"margin:0;font-size:14px;overflow-wrap:anywhere\"><span>" + esc(tx.ticker + " · " + amountFmt(tx.shares, isBtc)) + "</span> <span>" + esc("@ " + money(tx.price, cur)) + "</span></p>" +
       "<p class=\"small dim\" style=\"margin:2px 0 0;overflow-wrap:anywhere\">" + esc(shortDate(tx.tradedOn)) + " &middot; " + esc(accountOf(tx) || "Untagged") +
       (tx.note ? " &middot; " + esc(tx.note) : "") + " &middot; " + esc(money(tx.shares * tx.price, cur)) + "</p></div>" +
       "<button type=\"button\" class=\"tx-menu-btn\" data-menu=\"" + tx.id + "\" aria-expanded=\"" + open + "\"" + (open ? " aria-controls=\"txm-" + tx.id + "\"" : "") +
@@ -3144,7 +3149,7 @@ function renderTxs(data) {
     if (tx.side === "buy" && isBtc) chips += "<span class=\"chip-held\">&#9670; Held " + esc(btcFmt(tx.shares)) + " &middot; Entry " + esc(money(tx.price, "USD")) + "</span>";
     if (chips) h += "<p class=\"tx-chips\">" + chips + "</p>";
     var pcInfo = tx.side === "buy" && !isBtc && f.btcQty == null && lockStatus[mode + "|" + tx.id] === "priceCheck" ? lockCheck[mode + "|" + tx.id] : null;
-    if (pcInfo) h += "<p class=\"small\" data-price-check=\"" + tx.id + "\" style=\"margin:4px 0 0;padding-left:58px;color:var(--warn);overflow-wrap:anywhere\">" + esc(priceCheckText(tx.ticker, tx.price, pcInfo)) + "</p>";
+    if (pcInfo) h += "<p class=\"small\" data-price-check=\"" + tx.id + "\" style=\"margin:4px 0 0;padding-left:50px;color:var(--warn);overflow-wrap:anywhere\">" + esc(priceCheckText(tx.ticker, tx.price, pcInfo)) + "</p>";
     if (open) {
       h += "<div class=\"tx-actions\" id=\"txm-" + tx.id + "\" role=\"group\" aria-label=\"Actions for " + esc(what) + "\">";
       // Edit ₿ opens in place of its own button, at the top of the menu.
@@ -3268,7 +3273,6 @@ function renderTxs(data) {
       formState.tagErrorId = null;
       formState.tagError = null;
       formState.menuId = null;
-      showTradeInView(findTx(pt.id), "Moved to");
       render();
       refocus("[data-menu=\"" + pt.id + "\"]");
     });
@@ -3311,7 +3315,6 @@ function renderTxs(data) {
       formState.confirmingDeleteId = null;
       formState.deleteError = null;
       formState.menuId = null;
-      viewState.note = "";
       render();
     });
   });
@@ -3433,16 +3436,15 @@ function render() {
     try { fn(); } catch (e) { failed.push(name + " (" + String(e && e.message || e).slice(0, 120) + ")"); if (window.console) console.error(e); }
   }
   var all = activeTxs();
-  part("account view", function () { syncView(all); renderFilter(all); });
-  // Every figure is for the account being viewed.
-  var txs = all.filter(inView);
+  syncView();
+  var txs = all;
   var hasTx = txs.length > 0;
   var data = null;
   part("totals", function () { data = buildPortfolio(txs); });
   part("header", function () {
-    $("demoBanner").style.display = mode === "demo" ? "block" : "none";
-    $("enterDemoBtn").textContent = mode === "demo" ? "You are in demo mode" : "Demo";
-    $("enterDemoBtn").disabled = mode === "demo";
+    $("demoBanner").style.display = mode === "demo" ? "flex" : "none";
+    // In demo, the same button is the way out (Export and Import are hidden).
+    $("enterDemoBtn").textContent = mode === "demo" ? "Exit demo" : "Demo";
     $("enterDemoBtn").style.gridColumn = mode === "demo" ? "1 / -1" : "";
     $("dataActions").style.display = mode === "demo" ? "none" : "contents";
     $("loadingNote").style.display = "none";
@@ -3453,6 +3455,7 @@ function render() {
     part("totals panel", function () { renderHero(data, hasTx); });
     part("distribution", function () { renderDist(data); });
     part("holdings", function () { renderHoldings(data, txs); });
+    part("accounts", function () { renderAccounts(data); });
   }
   part("form", function () { renderForm(all.length > 0); });
   if (data) part("history", function () { renderTxs(data); });
@@ -3521,7 +3524,7 @@ $("clearDoBtn").addEventListener("click", function () {
 
 /* ---------------- demo mode ---------------- */
 $("enterDemoBtn").addEventListener("click", function () {
-  if (mode === "demo") return;
+  if (mode === "demo") { exitDemo(); return; }
   if (demoTxs == null) { demoTxs = DEMO_TXS.map(function (t) { return Object.assign({}, t); }); saveJson(LS.demo, demoTxs, true); }
   if (demoTxs == null) demoTxs = DEMO_TXS.map(function (t) { return Object.assign({}, t); }); // never enter demo without its seed
   mode = "demo";
@@ -3533,7 +3536,8 @@ $("enterDemoBtn").addEventListener("click", function () {
   window.scrollTo(0, 0); // show the banner and the summary, not the bottom of the page
   refreshAll();
 });
-$("exitDemoBtn").addEventListener("click", function () {
+$("exitDemoBtn").addEventListener("click", function () { exitDemo(); });
+function exitDemo() {
   // Exit wipes the sample data completely; the real ledger is untouched.
   demoTxs = null;
   try { localStorage.removeItem(LS.demo); lastSeenRaw[LS.demo] = null; } catch (e) {}
@@ -3545,7 +3549,7 @@ $("exitDemoBtn").addEventListener("click", function () {
   render();
   window.scrollTo(0, 0); // show the banner and the summary, not the bottom of the page
   refreshAll();
-});
+}
 
 /* ---------------- export / import ---------------- */
 $("exportBtn").addEventListener("click", function () {
@@ -3614,7 +3618,7 @@ $("importFile").addEventListener("change", function () {
       else if (r.price > 1000000) bad = "price must be at most 1,000,000";
       else if (typeof r.tradedOn !== "string" || !isRealDate(r.tradedOn)) bad = "tradedOn must be a real date, YYYY-MM-DD";
 
-      else if (r.account != null && ACCOUNT_LIST.indexOf(r.account) < 0) bad = "account must be RRSP, TFSA, Margin or FHSA";
+      else if (r.account != null && ACCOUNT_LIST.indexOf(r.account) < 0) bad = "account must be RRSP, TFSA, FHSA, Margin or Crypto";
       else if (r.note != null && (typeof r.note !== "string" || r.note.trim().length > 120)) bad = "note must be text of at most 120 characters";
       else if (r.side === "buy" && (r.btcQty != null || r.costUsd != null) && (!lockNumOk(r.btcQty) || !lockNumOk(r.costUsd))) bad = "a buy's locked BTC figures must be positive numbers";
       else if (r.side === "buy" && r.ticker === "BTC" && r.btcQty != null && !(nearlyEqual(r.btcQty, r.shares) && nearlyEqual(r.costUsd, r.shares * r.price))) bad = "a wallet buy's locked BTC must equal its amount, and its cost must equal amount × price";

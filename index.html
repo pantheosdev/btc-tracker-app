@@ -189,10 +189,8 @@
   .hold-pick { width: 100%; min-height: 48px; padding: 4px 6px; border: none; border-radius: 0; background: transparent; color: var(--text); text-align: left; font-family: "IBM Plex Mono", ui-monospace, monospace; }
   .hold-pick[aria-pressed="true"] { box-shadow: inset 4px 0 0 var(--cyan); }
   .hold-pick[aria-pressed="true"] .hold-tk { color: var(--cyan); }
-  /* Accounts card: same table, plain row labels, a share bar per row. */
+  /* Accounts card: same table, plain row labels. */
   table.acct tbody th { padding: 8px 6px; }
-  .acct-bar { display: block; height: 4px; margin-top: 5px; border-radius: 2px; background: var(--border); overflow: hidden; }
-  .acct-bar i { display: block; height: 100%; min-width: 2px; border-radius: 2px; background: var(--dim); }
   table.acct tr.acct-has-line > * { border-bottom: none; padding-bottom: 4px; }
   table.acct td.acct-line { text-align: left; padding: 0 6px 10px; color: var(--dim); }
   table.acct td.acct-out { color: var(--dim); }
@@ -224,17 +222,11 @@
   #demoBanner .demo-text { flex: 1 1 auto; min-width: 0; font-size: 14px; color: var(--dim); }
   #exitDemoBtn { min-height: 44px; padding: 0 16px; margin-left: auto; }
   .notice { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; background: var(--surface); }
-  details.review { margin-top: 28px; }
-  details.review summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 12px; font-weight: 600; list-style: none; }
-  details.review summary::-webkit-details-marker { display: none; }
-  /* Drawn, not a font glyph: points right when closed, down when open. */
-  details.review summary::before { content: ""; flex: none; width: 7px; height: 7px; margin-left: 2px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim); transform: rotate(-45deg); }
-  details.review[open] summary::before { transform: rotate(45deg); }
-  details.review textarea {
-    width: 100%; min-height: 260px; margin-top: 8px; padding: 12px; border-radius: 8px;
-    border: 1px solid var(--control-border); background: var(--surface); color: var(--text);
-    font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5;
-  }
+  .market { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; font-size: 13px; }
+  /* Before the first trade the summary holds the market prices only. */
+  #summary.empty #heroBtc, #summary.empty #heroHeldNote, #summary.empty #heroWorth { display: none; }
+  #summary.empty .market { border-top: none; margin-top: 10px; padding-top: 0; }
+  .tx-more { width: 100%; margin-top: 12px; }
   .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .error { color: var(--danger-ink); font-size: 14px; }
 
@@ -302,17 +294,12 @@
     <p class="display" id="heroBtc" style="margin:10px 0 0;font-size:40px;line-height:1.1;font-weight:700;letter-spacing:-.02em;color:var(--accent)">…</p>
     <div id="heroHeldNote"></div>
     <div id="heroWorth"></div>
-    <section aria-label="Market prices" class="mono" style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;font-size:13px">
+    <section aria-label="Market prices" class="mono market">
       <p style="margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px"><span class="tag tag-live">&#9679; Live</span> <span class="dim">BTC/USD</span> <span id="btcStrip">—</span></p>
-      <p style="margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px"><span class="tag">&#9675; Daily</span> <span class="dim">USD/CAD</span> <span><span id="fxRate">—</span><span id="fxStale"></span></span></p>
-      <p class="small dim" style="margin:4px 0 0" id="fxAsOf"></p>
+      <p style="margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px"><span class="tag">&#9675; Daily</span> <span class="dim">USD/CAD</span> <span><span id="fxRate">—</span><span id="fxStale"></span></span> <span class="small dim" id="fxAsOf"></span></p>
       <p class="small" id="feedError" role="alert" style="display:none;margin:6px 0 0;color:var(--danger-ink)"></p>
     </section>
   </section>
-
-  <p class="dim" id="emptyNote" style="display:none;font-size:14px;margin-top:24px">
-    Add your first transaction.
-  </p>
 
   <!-- Add a trade: right under the summary, so it is reachable without scrolling -->
   <div id="formWrap" style="margin-top:16px"></div>
@@ -342,7 +329,7 @@
   <section aria-label="Your data" class="card" style="margin-top:20px">
     <h2 class="display" style="font-size:14px;margin:0">Your data</h2>
     <p class="dim" style="font-size:14px;margin:8px 0 0">
-      Stored in this browser only. Export a backup after adding trades. Demo shows sample trades and leaves yours untouched.
+      Stored only in this browser. Demo shows sample trades; yours stay untouched.
     </p>
     <p class="small" id="backupLine" style="display:none;margin:8px 0 0"></p>
     <div class="data-grid">
@@ -359,7 +346,7 @@
       <button type="button" class="btn-danger-ghost" id="clearAllBtn" aria-expanded="false" aria-controls="clearConfirm">Clear all data…</button>
       <div id="clearConfirm" role="group" aria-label="Confirm clearing all data">
         <p style="margin:0;font-size:14px"><strong>Erase everything?</strong></p>
-        <p class="small dim" style="margin:6px 0 0">This permanently deletes your transactions, the demo, saved prices, locked BTC figures, damaged-data backups, the last-backup date and any pending import from this browser. It can't be undone — Export first if you want a copy.</p>
+        <p class="small dim" style="margin:6px 0 0">This permanently deletes your trades, the demo, saved prices, locked BTC figures, damaged-data backups, the last-backup date and any pending import from this browser. It can't be undone — Export first if you want a copy.</p>
         <label class="field" style="display:block;margin-top:10px"><span class="small dim">Type CLEAR to enable the button</span>
           <input id="clearTyped" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Type CLEAR to confirm clearing all data"></label>
         <div class="row-actions" style="margin-top:10px">
@@ -371,19 +358,7 @@
     </div>
   </section>
 
-  <details class="review">
-    <summary>Review prompt</summary>
-    <p class="dim" style="font-size:14px;margin:8px 0 0">
-      For an AI review of this file.
-    </p>
-    <textarea id="reviewPrompt" readonly aria-label="Review prompt for an AI agent"></textarea>
-    <div class="row-actions" style="margin-top:8px">
-      <button type="button" class="btn-ghost" id="copyPromptBtn">Copy prompt</button>
-      <span class="small dim" id="copyPromptNote" role="status"></span>
-    </div>
-  </details>
-
-  <footer class="small dim" style="margin-top:32px;line-height:1.6"><p style="margin:0">Prices ·&nbsp;CoinGecko ·&nbsp;Coinbase ·&nbsp;TradingView ·&nbsp;Frankfurter&nbsp;(ECB)</p></footer>
+  <footer class="small dim" style="margin-top:32px;line-height:1.6"><p style="margin:0">Prices from CoinGecko, Coinbase, Bitstamp, TradingView, CNBC and Yahoo&nbsp;Finance. Exchange rate from Frankfurter&nbsp;(ECB).</p></footer>
 </main>
 <script>
 "use strict";
@@ -392,824 +367,6 @@
    BTC Holdings — standalone tracker.
    Ledger + math are a direct port of the Muse version's server logic.
    ===================================================================== */
-
-var REVIEW_PROMPT = [
-  "You are reviewing a standalone, single-file HTML tool: a Bitcoin ETF holdings tracker.",
-  "I have attached the .html file (btc-tracker-final.html). RUN IT — do not only read it.",
-  "You know nothing about how this file was built. Everything you need is in this brief.",
-  "This is the improved review brief. It is also the text that the file's own \"Review",
-  "prompt\" box shows and copies. There is only one review prompt: this one.",
-  "",
-  "HOW TO REVIEW (do all of this, in a real browser):",
-  "- Open the attached file in BOTH Chromium AND Firefox via file://, each time in a fresh",
-  "  throwaway profile / fresh browser context with empty localStorage. Click through",
-  "  everything; do not judge behaviour from the source alone. Every numbered item below",
-  "  must be run live in BOTH browsers. If a check cannot be run in one of them, say exactly",
-  "  why. Do not skip a check silently, ever.",
-  "- Fetch the live data yourself and use YOUR OWN fetched numbers for every hand-check:",
-  "  BTC from CoinGecko (Coinbase's ticker when CoinGecko fails, and Coinbase / Bitstamp",
-  "  hourly candles for past days), ETF closes",
-  "  from CNBC's chart feed, live ETF quotes from TradingView, USD/CAD from Frankfurter.",
-  "  Never trust a number the file displays without recomputing it. The worked figures",
-  "  quoted in this brief are ORIENTATION ONLY: they were fetched on 2026-12-08 and prove",
-  "  nothing about your run. You must re-derive EVERY number from feeds you fetch yourself,",
-  "  show your inputs (feed, timestamp, value) and your arithmetic, and say whether the file",
-  "  agreed. Small differences between BTC sources (CoinGecko vs Coinbase hourly points, up",
-  "  to roughly 0.1%) are expected and not defects, as long as you say which source the",
-  "  file used and recompute with that source.",
-  "- Test with stubbed or blocked feeds as well as live ones: block TradingView, then block",
-  "  every feed, and watch what the file does. Use the browser's network blocking (or a",
-  "  request-interception harness such as Playwright's context.route), not imagination.",
-  "  Screenshot anything surprising. A fake clock (for example Playwright's page.clock) is",
-  "  the right way to test the 5-minute timer, market hours and the 5:00 pm ET close.",
-  "- Label EVERY check \"LIVE\" (real feeds, real browser), \"STUBBED\" (feeds replaced or",
-  "  blocked on purpose; name the stub values) or \"SOURCE-ONLY\" (read from code, not run).",
-  "  A check that only reads code is not a check; SOURCE-ONLY is allowed only where this",
-  "  brief says so or where a live run is impossible, and you must say why.",
-  "- Enter this synthetic ledger and compare against the known figures: IBIT buys",
-  "  100 @ $25.00 and 50 @ $27.00, FBTC buy 100 @ CA$26.00, IBIT sell 50 @ $30.00",
-  "  (all 2026-11-10, a Tuesday). The tool must show IBIT 100 shares at avg $25.67,",
-  "  FBTC 100 shares at avg CA$26.00, realized P&L +$216.67.",
-  "- Try to break it. An adversarial \"try to break it\" pass is REQUIRED (see the section",
-  "  ADVERSARIAL PASS below). Do not stop early. Do not summarise checks you did not run.",
-  "  Do not describe a check as passed unless you ran it and have the numbers.",
-  "",
-  "It tracks two funds — IBIT (USD, Nasdaq) and FBTC on the TSX (CAD) — and Bitcoin itself,",
-  "held natively in a crypto wallet (amount in BTC, price per BTC in USD). The user logs buys",
-  "and sells; the tool derives share counts, weighted-average cost, realized and unrealized",
-  "P&L, totals in USD and CAD, and a fixed amount of Bitcoin held. All data lives in the",
-  "browser's localStorage; prices are fetched from public feeds while the page is open.",
-  "The page has one theme: dark. (See item 9.)",
-  "",
-  "REPORTING RULES (apply to every item):",
-  "- Report defects with severity (blocker / major / minor / observation), the exact code",
-  "  location (function name and line number in the file you were given), a concrete",
-  "  reproduction (numbered steps a stranger can follow) and a NUMERIC counterexample",
-  "  (expected value vs the value the file showed, with your inputs).",
-  "- Say which browser(s) you reproduced it in.",
-  "- Keep a running list of checks you ran, with LIVE / STUBBED / SOURCE-ONLY labels.",
-  "- Take screenshots of every defect and of every state a check depends on.",
-  "",
-  "Check each of the following:",
-  "",
-  "1. AVERAGE-COST MATH. Buys add shares and cost; sells remove shares at the running average",
-  "   and book realized P&L = sold x (sell price - average). Verify LIVE in the browser with",
-  "   a hand-worked example: buy 100 @ 25, sell 50 @ 30, buy 100 @ 27 must give 150 shares,",
-  "   average cost 26.33, realized +$250.00. Run the example twice: once with the Sunday /",
-  "   Monday / Tuesday dates 2026-11-01, 11-02, 11-03 (the Sunday buy exercises item 3's",
-  "   non-trading-day rule) and once with three ordinary weekdays. Shares, average cost and",
-  "   realized P&L must be identical either way; only the BTC figures may differ.",
-  "   Check the totals only sum positions that could be fully priced and converted (a missing price or FX rate must make the total null/'—', never",
-  "   partial). Also verify the synthetic ledger above gives the known figures. Verify",
-  "   unrealized P&L, worth in USD (FBTC converted at USD/CAD) and worth in CAD from the",
-  "   live prices YOU fetched.",
-  "2. SELL FUNDING RULE. A sell may only draw on shares bought on or before its own trade date",
-  "   in the SAME account (see 14). The ledger is walked in trade-date order; within one date,",
-  "   rows apply in entry order — in an import file, in file order — so a same-date sell listed",
-  "   before the buy that funds it is rejected. Confirm a backdated or oversized sell is",
-  "   rejected with the held-on-that-date count, and that deleting a buy which funds a later",
-  "   sell is refused. Confirm a failed delete or add never reports success. Run the same",
-  "   three probes for BTC itself (oversell, backdated sell, delete of a funding wallet buy),",
-  "   and confirm the error message uses BTC as the unit for wallet sells, not \"shares\".",
-  "   FUNDING RE-CHECK ON LOAD: the funding rule is also checked when saved data loads.",
-  "   Put a stored ledger that holds only a sell (for example one IBIT sell of 100 shares,",
-  "   no buys) into btcHoldingsStandalone.real.v1 and reload: the sell must be KEPT (never",
-  "   silently dropped), the saved-data banner must appear and name it (\"…isn't covered by",
-  "   the buys before it — only 0 shares of IBIT were held on …\"), and nothing may crash or",
-  "   show NaN. Repeat for a demo-mode ledger key (btcHoldingsStandalone.demo.v1) and for",
-  "   an account-split case (an RRSP sell whose only buys are TFSA).",
-  "3. THE IMPLIED METHOD (fixed BTC held). THIS ITEM HAS BEEN REWRITTEN; the old rule (lock",
-  "   from live prices at the moment of entry, trade date plays no part) is RETIRED. The",
-  "   file now locks each ETF buy from TRADE-DATE prices. The exact rules to verify:",
-  "",
-  "   RULE A — what is locked. For an ETF buy: ratio = ETF official close in USD on the",
-  "   trade date / BTC price in USD at 4:00 pm America/New_York on the trade date. The",
-  "   close is the UNADJUSTED daily close (not dividend/split-adjusted). BTC is the hourly",
-  "   price point NEAREST to 4:00 pm New York time (21:00 UTC during EST, 20:00 UTC during",
-  "   EDT; US daylight saving ended Sunday 2026-11-01, so 2026-10-30 is EDT and 2026-11-02",
-  "   onward is EST). For FBTC the ETF close is in CAD and is converted at that DAY's USD/CAD",
-  "   (Frankfurter, the ECB reference rate for the trade date), so FX cancels in the ratio but",
-  "   is still needed for the USD cost. Then: BTC bought = shares x ratio; USD cost = shares",
-  "   x price (for FBTC, / that day's USD/CAD); implied BTC price = trade price in USD /",
-  "   ratio = cost / BTC. The locked values are stored on the transaction, together with a",
-  "   lockSource: \"close\", \"live\", \"prevClose\" or \"manual\" (and lockFrom for prevClose).",
-  "",
-  "   RULE B — which price source, by trade date (New York date). (i) An EARLIER day than",
-  "   today: lock from that day's close and 4 pm BTC (lockSource \"close\"). (ii) TODAY, during",
-  "   market hours (9:30 am–4:00 pm ET, Monday–Friday): lock from LIVE quotes, but only if the",
-  "   BTC quote and the ETF quote are each at most 20 minutes old, are at most 20 minutes",
-  "   apart from each other, and neither feed failed on its last check (lockSource \"live\").",
-  "   Otherwise the buy stays UNLOCKED and says \"Waiting for fresh live prices to lock\".",
-  "   (iii) TODAY, between 4:00 pm and 5:00 pm ET, or before the open: stays unlocked",
-  "   (\"Locks from the … close after 5:00 pm ET\" / \"once the market opens…\"). The official",
-  "   close is treated as final at 5:00 pm ET; the first refresh after 5:00 pm ET locks it",
-  "   from the official close. No historical request may be made before 5:00 pm ET for",
-  "   today's buy. (iv) STALE OR MISMATCHED quotes never lock: the buy stays unlocked and is",
-  "   retried later (every refresh, every save, every import) until fresh data lets it lock.",
-  "   Never lock from a quote that is stale (older than 36 hours or with no timestamp), from",
-  "   cached quotes while the feeds are down, or from a BTC quote and an ETF quote that are",
-  "   not in step. (v) If trade-date prices cannot be fetched at all, the buy saves unlocked",
-  "   (\"Trade-date prices unavailable — will retry\") and the summary and the Holdings row show the explicit",
-  "   \"not yet available\" placeholders of item 10.",
-  "",
-  "   RULE C — non-trading days, per exchange. An ETF buy whose trade date is not a trading",
-  "   day on ITS OWN exchange (a weekend; a NYSE/Nasdaq holiday for IBIT; a TSX holiday for",
-  "   FBTC) locks from the PREVIOUS trading day's close, the 4:00 pm ET BTC price of that same",
-  "   previous trading day and, for FBTC, that previous day's USD/CAD. The entered trade date",
-  "   is kept. lockSource is \"prevClose\" and lockFrom is the previous trading day's date.",
-  "   A visible chip reading \"Non-trading day — locked from Fri 2026-10-30 close\" (shown in",
-  "   upper case) must appear on the History row AND in the form's preview. It looks back at",
-  "   most 6 days. A buy dated TODAY on a weekday exchange holiday cannot be locked until a",
-  "   later bar is published (known limitation; it waits, unlocked). A weekday counts as an",
-  "   exchange holiday only when the file's built-in calendar says so. It is computed for any",
-  "   year from each exchange's published holiday rules (NYSE/Nasdaq for IBIT, TSX for FBTC),",
-  "   plus a short list of one-off closures (NYSE 2025-01-09): a weekday with no bar that",
-  "   the calendar does not list is a missing bar and",
-  "   the buy stays unlocked (\"Trade-date prices unavailable\") — it never locks from the",
-  "   day before. The same goes for the weekdays skipped while looking back: a Sunday buy",
-  "   with no bar for the Friday before, or a holiday buy with no bar for the trading day",
-  "   before, stays unlocked rather than locking from an earlier day. Bars dated on a",
-  "   weekend are ignored, and a response with two different",
-  "   closes for the same date is not used at all. Check the calendar against the",
-  "   exchanges' own published calendars for 2024-2028, and confirm it still answers for",
-  "   2029 and later (it must never fall back to treating a gap as a holiday).",
-  "   Known worked figures (orientation only — RE-DERIVE them yourself from feeds you fetch):",
-  "   - Sunday 2026-11-01, IBIT buy 100 @ $25.00: previous trading day Fri 2026-10-30; IBIT",
-  "     close $43.36; BTC at 4:00 pm ET (20:00 UTC, EDT) $76,845.61; ratio 43.36 / 76,845.61 =",
-  "     0.00056425 BTC per share; BTC locked 100 x ratio = 0.056425 (0.05642482); implied",
-  "     entry $44,306.74.",
-  "   - Same ledger's Tue 2026-11-03 buy 100 @ $27.00 locks from its own close: 0.0566268",
-  "     BTC, entry $47,680.57; with the 11-02 sell of 50 @ $30, total BTC held about",
-  "     0.084839 and average entry about $46,558.64.",
-  "   - TSX-ONLY holiday Mon 2026-10-12 (Canadian Thanksgiving; TSX closed, Nasdaq open):",
-  "     FBTC buy 10 @ CA$38.70 locks from Fri 2026-10-09 (FBTC close CA$38.65; USD/CAD 1.4226",
-  "     so US$27.17; BTC at 4 pm ET $82,294.91): ratio 0.00033014, BTC 0.0033014, chip shown.",
-  "     An IBIT buy 10 @ $46.90 the SAME day locks normally from the 10-12 close $46.86 with",
-  "     BTC $82,776.78: ratio 0.00056610, BTC 0.0056610, NO chip.",
-  "   - US-ONLY holiday Thu 2026-11-26 (US Thanksgiving; NYSE closed, TSX open): FBTC buy",
-  "     10 @ CA$28.40 locks NORMALLY from the 11-26 close CA$28.43 at USD/CAD 1.4230 (US$19.98)",
-  "     and BTC $60,702.33: ratio 0.00032913, BTC 0.0032913, no chip. An IBIT buy 10 @ $34.00",
-  "     the same day locks from Wed 2026-11-25 (close $34.07, BTC $60,216.33): ratio",
-  "     0.00056579, BTC 0.0056579, chip shown.",
-  "   - Ordinary backdated weekday, Wed 2026-11-18, IBIT 100 @ $35.50: close $35.36, BTC at",
-  "     21:00 UTC $62,503.28: ratio 0.000565730, BTC 0.0565730, cost $3,550.00, implied",
-  "     $62,750.75. FBTC 50 @ CA$29.50 the same day: close CA$29.44, USD/CAD 1.4305, BTC",
-  "     $62,503.28: BTC 0.0164633, cost $1,031.11, implied $62,630.67.",
-  "   - Older than 365 days (IBIT 10 @ $30 on 2025-01-15): CoinGecko refuses ranges over 365",
-  "     days, so the BTC point must come from Coinbase: $99,582.07 at 21:00 UTC; IBIT close",
-  "     $56.64; ratio 0.00056878, BTC 0.0056878.",
-  "   For every one of these you must pick the trade dates and tickers, fetch the inputs",
-  "   yourself, compute the expected ratio and BTC to at least 6 significant digits, enter",
-  "   the buy in the file, and compare the stored btcQty / costUsd / impliedBtcPrice /",
-  "   lockSource / lockFrom (read them from the exported JSON or devtools) against yours.",
-  "   Also verify the chip is present for non-trading days and ABSENT for trading days, and",
-  "   that it appears in both the preview and the History row.",
-  "",
-  "   RULE D — native BTC (wallet). A buy of Bitcoin itself needs no ratio and no feeds: the",
-  "   amount bought IS the BTC bought, its USD cost is amount x price paid, the implied entry",
-  "   is the price paid per Bitcoin. Hand-check: buy 0.05 BTC @ $48,000 locks 0.05 BTC at",
-  "   $48,000, cost $2,400.00, and it must lock even when every feed is down. The BTC",
-  "   position's own BTC-basis P&L is 0% by construction when a BTC price exists; with no",
-  "   BTC price the basis line must show \"—\". A wallet sell scales the amount and cost pool",
-  "   like any sell, keeps the entry unchanged and keeps the basis at 0%. In the totals it",
-  "   adds its amount to BTC held and its live worth to the totals like any position. Enter",
-  "   a wallet buy in demo mode too and confirm it behaves the same.",
-  "",
-  "   RULE E — manual override (\"Edit ₿\"). Every ETF buy in History has \"Edit ₿ amount\" in its ⋯ menu.",
-  "   Typing the BTC amount: it must be a positive finite number up to 1,000,000; \"abc\", \"0\",",
-  "   \"-1\", an empty field and \"1e400\" must each be refused (\"Enter the BTC amount as a number",
-  "   greater than zero.\") with nothing changed. A valid amount opens a CONFIRMATION that",
-  "   shows, before → after: this buy's BTC, this buy's entry price, total BTC held and",
-  "   average entry; nothing changes until Apply, and Cancel leaves the row untouched. Apply",
-  "   stores btcQty = the typed amount, impliedBtcPrice = USD cost / BTC, lockSource",
-  "   \"manual\", and a \"· Manual\" tag on the row's chip. A manual lock is never overwritten",
-  "   by a later refresh or backfill, survives a reload, and survives export/import. On an",
-  "   UNLOCKED FBTC buy the USD cost needs that day's USD/CAD; if Frankfurter is unavailable",
-  "   it must say so rather than guess. Hand-check example (orientation): Sunday buy above,",
-  "   0.056425 → 0.0555 gives entry $44,306.74 → $45,045.05, total BTC held 0.084839 →",
-  "   0.084377 and average entry $46,558.64 → $46,813.80.",
-  "",
-  "   RULE F — existing locks are NEVER silently re-locked. A buy that already has a stored",
-  "   lock keeps it when prices change, when the page reloads, when the buy is re-saved, and",
-  "   when the file is exported and imported. Only Edit ₿, deleting and re-adding, or \"Clear",
-  "   all data\" changes it. Probe this hard: lock a buy, then move every price (stub new",
-  "   closes, new BTC, new FX) with no ledger change, press Refresh and reload; the stored",
-  "   row must be byte-identical.",
-  "",
-  "   RULE G — price check before any automatic lock. A buy is NOT locked when BOTH (a) its",
-  "   BTC per share (ETF price in USD / BTC price) is more than 15% from the fund's usual one",
-  "   (IBIT 0.000567, FBTC 0.000330) AND (b) the fetched ETF price (the close, the previous",
-  "   close, or today's live quote) is more than 20% from the trade's own price, either way.",
-  "   It stays unlocked with the tag \"Not locked — check the price\" and a sentence under the",
-  "   row naming the fetched price, the gap, the BTC per share and Edit ₿; the form preview",
-  "   says the same before Save. Probe it with a stubbed close of 3.536 or 353.6 for IBIT on",
-  "   2026-11-18 (true close 35.36) and a typed 35.50: no lock may be stored. A typed price far",
-  "   from a normal close (e.g. 25.00) must still lock, as must a typed price that agrees with",
-  "   a close whose BTC per share is unusual (a real split). Edit ₿ must still set the BTC.",
-  "",
-  "   Also verify the surrounding method, which is unchanged: (b) sells scale the BTC pool and",
-  "   the entry-time USD cost pool by the same fraction of shares sold, so a sell never moves",
-  "   the average entry; (c) fixed average entry = remaining entry-time USD cost / fixed BTC",
-  "   held; (d) the fixed figures cannot change when only live prices change — only a ledger",
-  "   change may move them. TEST THE EXCEPTION HARD: enter an ETF buy dated on an earlier",
-  "   weekday while every feed is blocked (it must save UNLOCKED, with the placeholders and",
-  "   no number invented), then let prices arrive, then move the prices again with no ledger",
-  "   change. The buy must lock exactly once, from trade-date prices (not from today's live",
-  "   prices), and then never move. If the figures move, or the buy never gets a lock stored",
-  "   afterwards (no backfill), that is a defect. Probe the import path the same way: import",
-  "   a file whose ETF buys carry no lock; once prices arrive the imported buys must be",
-  "   backfilled with stored locks exactly like form-entered ones. A buy that is unlocked",
-  "   must not display a number derived from live prices anywhere (summary, Holdings, history,",
-  "   totals): it must show \"not yet available\".",
-  "   HAND-CHECK THE LIVE PATH (STUBBED): use a fake clock set to a market-hours moment",
-  "   (for example Tuesday 11:00 am ET) and stub fresh-stamped quotes at IBIT $27.00,",
-  "   BTC $54,000, FBTC CA$30.00, USD/CAD 1.40. A buy of 100 IBIT @ $24 dated TODAY must",
-  "   lock 0.05 BTC (ratio 0.0005) at implied $48,000, cost $2,400, lockSource \"live\"; 10",
-  "   FBTC @ CA$30.20 gives BTC 0.0039683, cost $215.71, implied $54,360. Then make both",
-  "   quotes one hour old → the buy must stay unlocked; make BTC fresh and the ETF quote 30",
-  "   minutes older → unlocked. Move the fake clock to 4:30 pm ET (no today's bar yet) →",
-  "   unlocked, no historical request fired; move it past 5:00 pm ET with the day's bar and",
-  "   4 pm BTC published → one refresh locks it from the close.",
-  "   Also grep the source for the RETIRED machinery names (anchorDay, provisionalDay,",
-  "   loadHistory, history_cache): they must appear ONLY inside this brief's own text (the",
-  "   file's \"Review prompt\" box), never in the code. (The file now legitimately fetches historical bars; its helpers",
-  "   have other names — histGet, resolveBars, lockPath, lockFromPrices, liveQuotesInStep,",
-  "   lockPending, normalizeLock, nyCloseMs. Their existence is not a defect.) The names",
-  "   heroPending and pendingImport also exist and are benign current code.",
-  "4. BTC-BASIS P&L. It must be the holdings' own performance in BTC terms: (live worth in BTC /",
-  "   fixed BTC held) - 1. Confirm it is NOT Bitcoin's own price move since entry (live BTC price",
-  "   / average entry - 1), and that BTC's price move appears only in the market strip (BTC/USD at the foot of the summary).",
-  "   Confirm the summary and the Holdings details never let a reader mistake the live",
-  "   \"worth ₿ today\"",
-  "   figure for the amount held, including when the fixed figures are missing (see 10).",
-  "5. PRICE FEEDS & HONESTY. SOURCES, as the file uses them now: LIVE quotes — BTC from",
-  "   CoinGecko, falling back to Coinbase Exchange's public ticker",
-  "   (api.exchange.coinbase.com/products/BTC-USD/ticker: last trade price and time; /stats:",
-  "   the open 24 h ago, for the 24h change) when CoinGecko fails, has no usable price, or",
-  "   answers with a price older than 36h or undated (a Coinbase price is labelled \"via",
-  "   Coinbase\" in the BTC/USD strip and in the BTC holding's \"Price now\", including a",
-  "   last-known one after a reload; a CoinGecko price has no label);",
-  "   IBIT/FBTC from TradingView's public quote feed (NASDAQ:IBIT, TSX:FBTC),",
-  "   falling back to Yahoo Finance through public CORS proxies when TradingView cannot be",
-  "   reached (the proxies were all dead when this file was last tested, so that fallback is",
-  "   likely non-functional today — say so if you see it fail, and note the code path with a",
-  "   stub); USD/CAD live from Frankfurter. TRADE-DATE data (new) — ETF daily closes from",
-  "   CNBC's chart feed (https://ts-api.cnbc.com/harmony/app/bars/{IBIT or FBTC-T}/1D/",
-  "   {from}/{to}/unadjusted/EST5EDT.json; an unofficial, unkeyed endpoint; unadjusted bars;",
-  "   IBIT history starts 2024-01-11, FBTC-T 2021-12-02); BTC at 4:00 pm ET from CoinGecko",
-  "   market_chart/range (its window is limited to 365 days), then Coinbase hourly candles",
-  "   (api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600), then Bitstamp",
-  "   hourly OHLC, in that order, the source fixed at lock time; USD/CAD for the trade date",
-  "   from Frankfurter (api.frankfurter.dev/v1/{date}?base=USD&symbols=CAD; a weekend or",
-  "   ECB holiday returns the previous business day's rate, accepted up to 5 days back).",
-  "   COVERAGE LIMITS to confirm: an IBIT buy dated before 2024-01-11 and an FBTC buy dated",
-  "   before 2021-12-02 have no close in the feed and must stay unlocked with an honest",
-  "   message (never a guessed number); BTC beyond 365 days must fall back to Coinbase; if CNBC",
-  "   changes its schema or goes down, buys stay unlocked and Edit ₿ is the way out.",
-  "   Only public symbols and dates may be sent to any feed — never the user's amounts,",
-  "   prices or notes. Confirm this by logging every request URL during a full session.",
-  "   Check failure handling live: block TradingView and confirm the Yahoo fallback behaves",
-  "   as described above (allow up to ~60–70 seconds for the proxies; if they are down, say",
-  "   so); block everything and confirm the file keeps the last known values and marks them",
-  "   stale (badges on the summary, the strip and the Holdings rows), never invents numbers; quotes",
-  "   older than 36h are flagged (a quote with no timestamp must still be treated as",
-  "   stale, not silently trusted; a quote stamped more than 5 minutes in the future, which",
-  "   means the computer's clock is behind, is stale too); the FX rate is flagged only when",
-  "   checks stop landing, its date is >3 days old or its date is after today (UTC). Reload with cached quotes and confirm the stale badges",
-  "   survive. Confirm the Refresh button and the 5-minute auto-refresh actually re-fetch.",
-  "   (Method for the timer: don't wait five minutes — advance a fake clock and count",
-  "   requests, or reload with a stale cached quote and confirm the on-open refresh fires;",
-  "   say which you used.) Rate limits: make CoinGecko return 429, 401 and 5xx; the file",
-  "   must fall through to Coinbase then Bitstamp and still lock correctly, or stay",
-  "   unlocked — never lock from a wrong source silently. For the LIVE BTC price the same",
-  "   CoinGecko failures must bring in Coinbase's ticker: BTC is not flagged stale, the 24h",
-  "   change comes from Coinbase's stats (none shown if only the stats fail), and only when",
-  "   Coinbase fails too is BTC flagged stale with the last good value kept.",
-  "6. DEMO MODE. The demo is now a small deterministic seed of eight trades, same values",
-  "   every time: IBIT buy 100 @ $30 (RRSP, 2026-11-09), IBIT buy 50 @ $28 (RRSP, 2026-11-16),",
-  "   FBTC buy 100 @ CA$30 (TFSA, 2026-11-10), wallet BTC buy 0.01 @ $60,000 (Crypto,",
-  "   2026-11-18), IBIT sell 50 @ $32 (RRSP, 2026-12-01; funded by the two RRSP buys before",
-  "   it), IBIT buy 10 @ $36 (TFSA, 2026-11-18), FBTC buy 50 @ CA$34 (Margin, 2026-11-10) and",
-  "   FBTC sell 50 @ CA$31 (Margin, 2026-12-01; the whole Margin position). The demo's ETF",
-  "   buys lock from the real closes on those weekday dates like any buy.",
-  "   Expected figures, which you must check live: IBIT 110 shares in all, 100 in RRSP after",
-  "   the sell at average cost $29.3333 (4,400 / 150) with realized P&L +$133.33 (= 50 x",
-  "   (32 - 29.3333)) and 10 in TFSA at $36.00, so the IBIT row names RRSP + TFSA and its",
-  "   details split it by account; FBTC 100 shares, all in TFSA, at average CA$30.00; the",
-  "   Margin FBTC is sold out with realized P&L -CA$150.00 (= 50 x (31 - 34)), shown in USD",
-  "   at the live USD/CAD, and Margin is listed in Accounts as Sold out with that loss; the",
-  "   summary's realized = +$133.33 + (-150 / live USD/CAD); wallet BTC 0.01; total BTC =",
-  "   IBIT BTC (both accounts) + FBTC BTC + 0.01 (the sold Margin FBTC holds none);",
-  "   worth in USD = IBIT shares x price + FBTC worth / live USD/CAD + wallet BTC x live BTC",
-  "   price, worth in CAD = worth in USD x USD/CAD. For the BTC amounts fetch the closes and",
-  "   4 pm BTC yourself (orientation: IBIT close 2026-11-09 $42.32 and 2026-11-16 $36.79 with",
-  "   BTC about $74,760 and $65,000 gave about 0.05658 BTC held in IBIT after the sell; FBTC",
-  "   2026-11-10 close CA$34.34, USD/CAD 1.4136, BTC $73,704.09 gave 0.032960 BTC for 100",
-  "   shares; the TFSA IBIT buy locks from the 2026-11-18 close and 4 pm BTC). The seed",
-  "   must be identical every time you enter demo, with no randomness and no dates that depend",
-  "   on today. Sample data must live under a separate storage key, be visibly labelled as",
-  "   demo everywhere it matters (a one-line banner with Exit demo, the summary, the",
-  "   Holdings, Accounts and History headings, the wallet buy's note; the Your data card's",
-  "   button reads Exit demo and works), and exiting demo must wipe the sample",
-  "   data completely while leaving the real ledger byte-for-byte untouched. Confirm",
-  "   export/import are not reachable from demo mode: pick an import file, THEN enter demo —",
-  "   the pending import confirmation must disappear and nothing may be written; also try",
-  "   importing while in demo. Entering demo while a real import is pending, and exiting",
-  "   demo, must never alter the real key. Add a trade inside demo and confirm it lands in",
-  "   the demo ledger only. The sample carries a version (btcHoldingsStandalone.demoSeed.v1):",
-  "   a demo saved by an older build with a different sample (e.g. the wallet buy in Margin)",
-  "   or with no version is replaced by the current sample when the page opens; a demo",
-  "   with the current version, even one changed by hand, is kept; exiting demo and Clear",
-  "   all remove the version too. The real ledger must stay byte-for-byte untouched.",
-  "7. EXPORT / IMPORT. Export is a versioned JSON of the ledger only, and must carry each buy's",
-  "   entry lock (btcQty, costUsd, impliedBtcPrice) AND lockSource AND lockFrom so a",
-  "   re-import reproduces identical fixed figures — verify this round-trip live, numbers",
-  "   before vs after, into a fresh profile with every feed blocked, including rows that are",
-  "   close, live, prevClose (a weekend buy), manual, unlocked and wallet. Import must",
-  "   validate every row (ticker IBIT, FBTC or BTC; side; positive shares/price within limits",
-  "   — at most 1,000,000 shares/BTC and a price of at most 1,000,000 — for BTC rows the",
-  "   'shares' field is the BTC amount; real calendar date; note length; account, when",
-  "   present, one of RRSP/TFSA/FHSA/",
-  "   Margin/Crypto), re-check the sell funding rule across the whole file, import nothing on any",
-  "   error, and ask for confirmation before replacing existing data. Probe with: malformed",
-  "   JSON, the JSON value null, a bad ticker, a bad lock (a buy whose",
-  "   btcQty is a string, zero or negative, or that has a btcQty but no positive costUsd,",
-  "   or a costUsd without a btcQty), a wallet BTC row whose lock contradicts its amount",
-  "   (e.g. 0.05 BTC with btcQty 10, costUsd 1 — must be rejected), a bad date, an unknown",
-  "   account, wrong-typed fields, lockSource \"guess\", lockSource \"manual\"",
-  "   without BTC figures, lockSource \"prevClose\" with no lockFrom / a lockFrom on or after",
-  "   the trade date / a garbage lockFrom, and lockFrom on a \"close\" row — every one must",
-  "   fail safe with the ledger untouched and a clear message. Two kinds of leniency are by",
-  "   design, not defects: a bare array with no version envelope is accepted, and",
-  "   extra/unknown fields on a row are ignored (never carried into the stored ledger). An",
-  "   imported buy without impliedBtcPrice must still show its History \"Held ₿ … · Entry …\"",
-  "   chip (derived as costUsd / btcQty).",
-  "   THREE WARNINGS, NOT ERRORS: a trade dated after today in New York, an amount below the",
-  "   form's minimum (0.0001 shares; 1 satoshi) and a sell the buys before it don't cover are",
-  "   all kept when they are already in saved data (see 2, 8a and 11), so a file the app",
-  "   itself exported can hold them. Such a file is not refused: the confirmation lists each",
-  "   such row and its button reads \"Import anyway\"; nothing is imported until it is",
-  "   pressed. Verify that an export of a ledger holding each of them imports back whole,",
-  "   and that an oversell file and a future-dated file get the warning, not a silent import.",
-  "   BACKUP REMINDER. An Export that completes (a download, or a share sheet that is not",
-  "   closed) records when it ran and a fingerprint of each trade it held, under",
-  "   btcHoldingsStandalone.backup.v1; an import records the file it replaced the data with,",
-  "   at the file's exportedAt. Your data then reads \"Last backup: <when> · up to date\", or",
-  "   \"· N changes since\" (a trade added, edited or deleted, or a BTC amount entered by hand;",
-  "   locks the page fills in from prices do not count), or \"Last backup: none yet · N",
-  "   trades not in a backup\". When the page opens (or comes back after half an hour away)",
-  "   with trades in no backup, or with changes since a backup at least 7 days old, a quiet",
-  "   line above the summary says so, with \"Export backup\" and \"Not now\" (hidden for 7",
-  "   days). It never appears in demo or while trades are being entered, and goes once a",
-  "   backup is made. The first save of a trade in a visit, an import and Export ask the",
-  "   browser to keep this page's storage (navigator.storage.persist), never the page",
-  "   opening; a refusal changes nothing. Verify each state, a closed share sheet (nothing",
-  "   recorded) and Clear all (record gone).",
-  "8. PRIVACY & SAFETY. Confirm: no analytics, no uploads, no third-party scripts besides the",
-  "   font stylesheet; user-entered text (notes) is HTML-escaped before rendering (try a note",
-  "   containing <script>, <img onerror>, quotes, backticks and markup, in the form AND in an",
-  "   imported file AND in stored localStorage); the file works from file:// with no server.",
-  "   Confirm corrupt localStorage fails safe instead of crashing or inventing holdings: set",
-  "   the ledger key (btcHoldingsStandalone.real.v1) to a bare string, to 42, to [null], to",
-  "   unparseable text such as hello, to a TRUNCATED array (a valid first trade followed by",
-  "   `,{\"id\":2,`) and to a row with a bad lock (btcQty -1, costUsd -5), and the cache key",
-  "   (btcHoldingsStandalone.cache.v1) to \"garbage\" and to the raw text garbage — the page",
-  "   must still render fully (never stuck on Loading), show no phantom transactions and no",
-  "   negative or NaN BTC, and show the recovery banner (see 8a).",
-  "8a. DAMAGED-DATA BANNER, BACKUPS AND EXPORT. Whenever saved data is unreadable, not a",
-  "   list, has dropped or repaired rows, an impossible lock, or an uncovered sell, a banner",
-  "   starting \"Saved data was damaged.\" must appear and say what happened. For unparseable",
-  "   or non-list ledgers the ORIGINAL RAW TEXT must be kept untouched under the key",
-  "   btcHoldingsStandalone.real.v1.damaged (a timestamped sibling key when an older, different",
-  "   backup already exists) BEFORE anything overwrites it; it must still be there after you",
-  "   add a trade (the original must never be lost silently). The banner has \"Export damaged",
-  "   data\", which downloads exactly the raw text as a .txt file (compare bytes), and",
-  "   \"Clear all data…\" (see 8b). An impossible lock (non-positive or half-present) must be",
-  "   stripped so the buy becomes unlocked and re-locks from trade-date prices; a wallet buy's",
-  "   lock is always recomputed from amount and price; sell rows lose any lock fields; an",
-  "   unknown lockSource is dropped but a good lock is kept; prevClose without a valid",
-  "   lockFrom is downgraded to a plain close lock — each of these is named in the banner",
-  "   (no BTC amount changes) and backed up. Rows sharing an id get new ids (named in the",
-  "   banner, nothing dropped); saved trades dated after today in New York are kept and",
-  "   named. With more than one damaged key the export puts each under a \"=== key ===\"",
-  "   heading; with one key it is exactly the raw text. Try each of: bare string, 42, [null],",
-  "   hello, truncated array, mixed good and bad rows, a row with btcQty -1 / costUsd -5, an",
-  "   unfunded sell, a lockSource \"bad\", a prevClose without lockFrom, cache \"garbage\".",
-  "8b. CLEAR ALL DATA. There is exactly ONE wipe control: \"Clear all data…\" (in the Your data",
-  "   section, and the same entry in the damaged-data banner). There is no separate Reset",
-  "   button any more. Verify: clicking it only OPENS a red-bordered confirmation (nothing is",
-  "   erased yet); the red \"Clear everything\" button is DISABLED until you type CLEAR in the",
-  "   box (partial text such as \"clea\" keeps it disabled; lowercase \"clear\" is accepted by the",
-  "   file's design — say what you observe); pressing Enter in the box does not clear; Escape",
-  "   and Cancel close the box and wipe nothing; clicks on the red button in its first half",
-  "   second are ignored. After confirming: every key starting with \"btcHoldingsStandalone.\"",
-  "   is removed (ledger, demo ledger, mode, price/lock cache, .damaged backups, the",
-  "   last-backup record and its \"Not now\" date), the",
-  "   in-memory ledger is empty, any pending import is gone, the damaged banner is gone, the",
-  "   demo is off, and a short \"Everything was cleared\" note shows. The price cache key may",
-  "   reappear immediately because the page refreshes live prices — it must hold quotes only,",
-  "   never trades, and with every feed blocked it must hold none. A RELOAD after clearing",
-  "   must show the plain empty state (\"Add your first transaction\", \"—\" figures, no history)",
-  "   with no NaN/undefined/Infinity anywhere. Test it from: a populated real ledger, demo",
-  "   mode (clearing from demo must also leave real data erased and return to the empty real",
-  "   state), a damaged-data state with a backup (backup gone), and with an import pending.",
-  "8c. HOME-SCREEN VERSION. The same file is also published as index.html in a folder of a",
-  "   public site, beside sw.js, manifest.webmanifest and icons, so it can be added to a",
-  "   phone's home screen. Opened as a file, none of this may run: no manifest link, no",
-  "   service worker, no new console errors. Served over http(s), the page links",
-  "   manifest.webmanifest and registers sw.js for its own folder only. That worker may",
-  "   answer nothing but a navigation to the page itself (the folder, or index.html in it):",
-  "   it fetches that fresh first, keeps one copy, and serves the copy only when the network",
-  "   fails. Every other request, above all every price request, goes straight to the",
-  "   network. Reason: the site's root holds another app whose worker covers the whole site",
-  "   and answers non-page requests from its cache first, which would freeze live prices; a",
-  "   worker registered for this folder is used here instead. Verify with a cache-first",
-  "   worker registered at the site root first: after one load of this folder, its pages",
-  "   are controlled by this folder's sw.js and repeated requests return fresh responses;",
-  "   offline, a reload still opens the page with its saved trades. In home-screen mode",
-  "   (navigator.standalone, or display-mode standalone, on a touch screen), Export and",
-  "   Export damaged data hand the file to the share sheet (navigator.share with one File:",
-  "   same name and bytes as the download; JSON may go as text/plain if the sheet refuses",
-  "   JSON); closing the sheet does nothing; any other share failure, or no share support,",
-  "   falls back to the download. Elsewhere both download as before. In that mode the page",
-  "   keeps clear of the status bar and home bar (safe-area padding).",
-  "9. LAYOUT AND LOOK. THE PAGE IS DARK ONLY. There must be no light theme, ever: emulate",
-  "   prefers-color-scheme: light, dark and no-preference in both browsers (and, where you can,",
-  "   a real OS light setting) — the rendered page must be identical and dark in every case,",
-  "   and the source must contain no prefers-color-scheme rule. The chosen palette",
-  "   (these hex values are in the file's CSS variables; confirm them and recompute every",
-  "   ratio yourself with the WCAG formula):",
-  "   backgrounds --bg #1e222d, --surface #2a2e39, --surface-2 #363c4e; text #e8eaf2;",
-  "   dim text #a7acb9 (also used for input placeholders); border #434857; gold accent #f5a623",
-  "   with ink #1e222d; cyan #4fc3d9; warning #f0b64c; GAIN #6fd3e3; LOSS #cf96bf; danger",
-  "   #c0392b (white text on it); danger text #e69e93; distribution-bar slices IBIT #6cc7da, FBTC",
-  "   #a65f9c, wallet BTC #dd8f0a. The owner's colour rules, which you must check: a vintage,",
-  "   muted look, never neon; no white, whitish or light backgrounds anywhere (including",
-  "   inputs, the date picker, buttons, the confirm boxes, the banner, scrollbars and form",
-  "   controls rendered by the browser); mid-grey dark backgrounds only; gains and losses must",
-  "   NOT be a plain green/red pair (they are cyan and plum). COLOUR ROLES: on a number,",
-  "   colour carries meaning only: GAIN/LOSS only on profit-and-loss figures (a figure that",
-  "   rounds to zero is plain text), gold only on BTC amounts held; prices, worth and the",
-  "   average entry are plain text; Buy/Sell pills are neutral. Cyan #4fc3d9 is for live",
-  "   tags, the selected choice and Refresh, never on a figure. Warnings (stale badges, not",
-  "   yet available, waiting/check-the-price tags) are filled warning-colour badges with",
-  "   ink #1e222d; non-trading-day chips are neutral; demo labels and the demo banner are",
-  "   dashed neutral; error text uses the danger text colour. CONTRAST AUDIT: for every text",
-  "   element in every state (empty, demo, populated, unlocked buy, damaged banner, Clear-all",
-  "   confirm, retag confirm, Edit ₿ confirm, delete confirm, form preview with a",
-  "   non-trading-day chip, form errors, stale badges) compute the contrast ratio of its",
-  "   colour against the background it actually sits on; text must be at least 4.5:1 (3:1",
-  "   for large text, 3:1 for the graphical distribution-bar slices against the card). Orientation (not",
-  "   proof): gain 7.82:1 on --surface and 6.33:1 on --surface-2; loss 5.66:1 and 4.58:1;",
-  "   dim text 5.97:1 and 4.83:1; danger text 6.25:1 and 5.06:1; white on danger 5.44:1;",
-  "   ink on the warning colour 8.70:1; control outlines (--control-border #868c9c) 4.03:1,",
-  "   3.26:1 and 4.72:1 on --bg, which must be at least 3:1 (WCAG 1.4.11, the edge that shows",
-  "   where a field is) for every input, the date box, the Account picker and the review text",
-  "   box, on the card or box each sits on; outlined buttons use the same colour, so check",
-  "   them too. A selected choice (asset, account, Buy/Sell, an open ⋯ menu) is filled cyan",
-  "   with dark ink, bold (ink on cyan 7.67:1; the fill 6.55:1 on --surface), so it must",
-  "   stand apart from the outlined unselected ones at a glance, not by hue alone;",
-  "   bar slices IBIT 6.99:1, FBTC 3.06:1, BTC 5.17:1 on --surface. Report any failing pair with",
-  "   hex values and the element. Also judge distinctness: gain vs loss, and the three",
-  "   bar slices, for colour-blind readers (simulate protanopia/deuteranopia/tritanopia and",
-  "   report a colour-difference figure); gains and losses must also carry a +/− sign so",
-  "   colour is never the only signal (a true minus, U+2212, never a hyphen, in money, BTC",
-  "   amounts and percentages alike). At a 390px phone width, live in the browser: no",
-  "   horizontal scrolling, no overlapping fields (especially the date input), every",
-  "   button/input at least 44px tall, transaction totals fully visible, and text readable.",
-  "   A \"·\" separator never ends a line anywhere on the page: where a line wraps at one,",
-  "   the \"·\" starts the next line. \"per BTC\" and \"Frankfurter (ECB)\" are never split.",
-  "   Check both at 320px and 390px in the summary, Holdings details, Accounts, History,",
-  "   the form and the footer, with long notes and seven-figure amounts.",
-  "   Measure, don't eyeball: report scrollWidth, the height of the smallest button/input,",
-  "   and the date/note bounding boxes. Repeat at 320px, 768px and 1280px. The new",
-  "   non-trading-day chip, the Edit ₿ box, the Clear-all box, the Holdings table and an open",
-  "   ⋯ menu must not overflow at 390px (at 320px a Holdings table with seven-figure amounts",
-  "   may scroll inside its own box, never the page). PAGE LAYOUT, top to bottom: the title",
-  "   and Refresh; in demo, a one-line demo banner; the summary (BTC held with its difference since",
-  "   purchase, worth, profit, average entry, realized, and at its foot the market strip:",
-  "   BTC/USD live and USD/CAD daily); + Add trade; Holdings (a distribution bar, one table",
-  "   row per asset with worth and profit in USD, a total row, the selected",
-  "   asset's details in its own currency (the average entry with \"per BTC\", and the",
-  "   worth with its other-currency value, on small grey lines under them), and closed",
-  "   positions with their realized",
-  "   result); Accounts (one row per account that holds something, largest worth first,",
-  "   with its assets, BTC held, worth with its share of the total and a bar, and profit,",
-  "   and under it a small line with the account's average entry and realized result; then",
-  "   any account sold out with a realized result; shown when two or more accounts are",
-  "   listed); History by month; Your data; Review prompt. Where this",
-  "   brief says \"hero\" it",
-  "   means the summary, and \"card\" means a Holdings row with its details panel.",
-  "10. EMPTY, UNLOCKED, PARTIAL AND JUST-CLEARED STATES. The placeholder rule in this item",
-  "    applies to the UNLOCKED case only: with a buy whose fixed figures are not yet locked,",
-  "    the summary and the Holdings row and details must show explicit \"— / not yet",
-  "    available\" placeholders for the",
-  "    entry price and BTC-basis P&L — they must not vanish, and the live \"worth ₿ today\"",
-  "    figure must not sit beside a \"— held\" in a way that reads as the amount held. With",
-  "    no transactions at all (including just after Clear all and after a reload), the",
-  "    standalone shows plain \"—\" figures (held, worth, both P&L lines) and the empty state —",
-  "    no placeholder wording and no +$0.00 P&L there. (The main app's hero instead shows the",
-  "    true zero; that is not a discrepancy to flag.) Percentages that round to zero must",
-  "    render as \"0.00%\", never \"-0.00%\". When locks EXIST but only a live price is missing",
-  "    (for example a locked wallet buy with every feed down, or a locked IBIT whose quote is",
-  "    missing), the BTC-basis P&L shows a plain \"—\", NOT the \"not yet available\"",
-  "    placeholder. Also probe a CLOSED ledger: buy a position, then sell it in full. The",
-  "    closed position's realized P&L must stay visible under Holdings (listed as Closed with",
-  "    its realized result) — not only in the summary's Realized",
-  "    figure — and the summary's since-purchase line and profit must show a",
-  "    plain final \"—\": nothing is pending on a closed position, so \"not yet available\" there",
-  "    is a defect. PARTIAL ENTRIES: a half-filled form (shares only; shares and price but no",
-  "    date; a letter in a number field; a date cleared) must never throw, show NaN/",
-  "    undefined/Infinity, or save; an unlocked buy (feeds down) must show shares and average",
-  "    cost correctly while its BTC figures read \"not yet available\" and the BTC total is \"—\"",
-  "    (never a partial sum); a missing live USD/CAD makes worth in USD and CAD \"—\" — never a",
-  "    partial USD number that silently drops the FBTC leg. After EVERY check in this item,",
-  "    search the whole page text for NaN, undefined, Infinity, [object and \"-0.00%\".",
-  "11. FORM VALIDATION. In the live form, try zero, negative and absurdly large amounts and",
-  "    prices (include 1,000,001, 1e21, 1e308 and 999999999999), a future trade date and an",
-  "    over-long note. Each must be refused with a clear message and must not add a row.",
-  "    Also try tiny positive values (1e-12, 0.0000001): the file must either refuse them with",
-  "    a clear message or handle them with exact maths and no NaN/exponent-notation display —",
-  "    say which. (By design the form refuses a wallet amount below 0.00000001 BTC (1",
-  "    satoshi) and an IBIT or FBTC amount below 0.0001 shares, so 1e-12 and 0.0000001 shares",
-  "    must be refused and 0.0001 shares and 1 satoshi accepted; an import lists such rows as",
-  "    a warning instead (see 7). No accepted amount displays as zero: shares show 4",
-  "    decimals, and a non-zero BTC amount under 0.0000005, such as 1 satoshi, shows 8",
-  "    decimals everywhere — the summary, the Holdings table and details, and History.) The date field defaults",
-  "    to the earlier of the browser's own date and New York's date: in Los Angeles at 9:30",
-  "    pm it must default to the local date, not New York's next day; in Tokyo at 2 am to New",
-  "    York's date. Try an impossible calendar date such as 2026-02-30 (must be refused) and a",
-  "    date before the fund existed (IBIT before 2024-01-11, FBTC before 2021-12-02): it must",
-  "    save UNLOCKED with an honest message, never with a guessed lock. A refusal by the",
-  "    browser's own native validation (a required field, the note's maxlength, the date",
-  "    control) counts as a refusal, as long as no row is added. Note the over-long-note",
-  "    refusal cannot be reached by typing alone — the input's maxlength stops typing at 120 —",
-  "    so set the field's value from JavaScript to probe the handler behind it. Values typed",
-  "    must survive a validation error (the form must not wipe what was typed) and a",
-  "    ticker/side/account click. A double-clicked Save must add exactly one row (see 15).",
-  "12. DOWNLOAD AND PROMPT. THERE IS NO MAIN APP FOR THIS REVIEW, so the download-and-Copy",
-  "    comparison of the main app is N/A. Instead record: the SHA-256 of the exact file you",
-  "    reviewed, the file's size and line count, and the browser names and versions you used.",
-  "    The file has its own \"Review prompt\" box with a Copy button. Open the box, click Copy",
-  "    (grant clipboard permission), and compare the copied text BYTE-FOR-BYTE with this",
-  "    brief: their SHA-256 hashes must be identical and so must their line counts. If they",
-  "    differ, report it as a defect and quote where they diverge. Also check that the box",
-  "    shows the whole prompt (no truncation, no overflow) and that the copy is readable",
-  "    plain text.",
-  "13. TRADE PREVIEW. As the shares/amount, price and DATE are typed or changed, the form shows",
-  "    a preview: for a buy, the new average cost, the trade total, and the BTC held after",
-  "    (this holding and in total) computed from TRADE-DATE prices (\"BTC at trade-date prices\"),",
-  "    with the lock basis spelled out (for example \"Locks from 2026-11-18: IBIT close $35.36 ÷",
-  "    BTC $62,503.28 at 4:00 pm ET = 0.00056573 BTC per share\") and the Non-trading-day chip",
-  "    for weekend/holiday dates; for a sell, the proceeds, the realized P&L at the current",
-  "    average, the new average (or that the position closes), and the BTC held after. Verify",
-  "    the preview against the figures the saved trade actually produces — they must match, to",
-  "    the digit. BACKDATED-SELL PROBE (must match the save): add IBIT buy 100 @ 25 dated",
-  "    2026-11-02 and buy 100 @ 35 dated 2026-11-20; then type a sell of 50 @ 30 dated",
-  "    2026-11-10. The preview must show realized +$250.00 and new average $31.67 (shown BTC",
-  "    after must equal the saved BTC after); save it and confirm exactly those figures.",
-  "    Change the sell's date to 2026-12-01 and the preview must update to realized +$0.00 and",
-  "    average $30.00 (the later buy is now funded before the sell). A sell dated BEFORE any buy",
-  "    must show a held-on-that-date warning and the save must be refused. A backdated buy",
-  "    (100 @ 20 on 2026-11-05) must preview average $27.50 and BTC after equal to the save.",
-  "    A sell larger than the current holding must show a warning in the preview, not negative",
-  "    figures. With feeds down, the preview must say the trade-date prices can't be loaded",
-  "    and show \"—\" for BTC fields, not a number.",
-  "14. ACCOUNT TAGS. A trade may carry an account — RRSP, TFSA, FHSA, Margin or Crypto",
-  "    (Bitcoin bought directly, on an exchange or in your own wallet) — or be",
-  "    untagged. The form's step 1 (\"Asset and account\") has the account picker, under its",
-  "    own \"Account\" label, beside the asset choice; \"+ Add trade\" sits right under the",
-  "    summary. History lists trades by trade date, newest first (same date: last entered",
-  "    first), under month headings. Each history row has a ⋯ menu holding \"Edit ₿ amount\"",
-  "    (ETF buys), an Account select that moves the trade, and \"Delete trade…\"; one menu is",
-  "    open at a time, Escape closes it, and the row's status (held chip, non-trading-day",
-  "    chip, waiting/check-the-price tags, price-check line) stays on the row, outside the",
-  "    menu. Positions are computed per",
-  "    (ticker, account) bucket and summed for the headline figures, so: a sell may only",
-  "    draw on its own account's buys (an RRSP sell against TFSA-only buys must be rejected);",
-  "    the preview and its oversell guard run on the selected account's bucket; retagging a",
-  "    buy that funds a later sell in its old account must be refused when it would leave",
-  "    that sell in its old account without the buys to cover it, as must retagging a",
-  "    sell into an account with no buys to cover it. ACCOUNTS SECTION: there is no per-account",
-  "    view; every figure on the page covers all accounts. Between Holdings and History, an",
-  "    Accounts section lists each account that holds something (Untagged included), largest",
-  "    worth first: its assets, BTC held, worth in USD with its share of the total (and a",
-  "    bar), and profit; under each, a small grey line gives the account's average entry",
-  "    and, when it has one, its realized P&L in USD. An account that sold everything but",
-  "    has a realized result follows as \"Sold out\" with its realized line. The section",
-  "    shows when two or more accounts are listed. Check that each row and line equals that",
-  "    account's bucket maths (the same as running the account's trades alone), that the",
-  "    rows add up to the summary (BTC held, worth, realized, and the entries weighted by",
-  "    BTC give the summary's average entry) and the shares to 100%, and that an account",
-  "    with an unlocked buy shows \"—\" with a not-yet-available badge for BTC held and",
-  "    \"Avg entry —\" on its line, never a partial figure. FORM DEFAULTS: \"+ Add trade\" starts Untagged for",
-  "    an ETF; choosing BTC while Untagged selects Crypto, choosing an ETF while Crypto is",
-  "    selected goes back to Untagged, and an account picked by hand otherwise stays; after",
-  "    a save the account returns to that default for the asset. Trades entered",
-  "    before tagging existed",
-  "    stay untagged; nothing is auto-assigned. A retag never applies silently: choosing a",
-  "    new account in a row's menu first shows the retag's effect on the headline",
-  "    figures (BTC held, average entry and realized P&L, before → after) and applies",
-  "    only on confirmation — a partial retag re-attributes which buys fund a sell, so",
-  "    the average entry and the realized P&L can legitimately move, and those moves",
-  "    must be visible in the confirmation before it happens. Verify live: enter the intro's",
-  "    synthetic ledger untagged and confirm the known figures; then tag the IBIT trades RRSP in",
-  "    an order that never strands the sell — one buy first, then the sell, then the second buy.",
-  "    (Tagging the second buy while the sell is still untagged is correctly refused: the",
-  "    untagged bucket would be left holding the sell with no buys to fund it.) Confirm",
-  "    each retag asks first and shows its effect, that an RRSP chip appears, and that",
-  "    with all three IBIT trades tagged the headline figures match the untagged ones;",
-  "    also make one partial retag and confirm the confirmation names the average-entry",
-  "    and realized-P&L moves it makes. Export/import must carry the account, and the",
-  "    demo trades carry accounts with the demo sell funded in its own. A TFSA sell against",
-  "    untagged FBTC buys must be refused. A retag's Move button must work only after you",
-  "    have seen the confirmation.",
-  "15. DOUBLE-CLICK GUARDS AND RAPID ACTIONS. Nothing destructive or duplicating may happen from",
-  "    a double click or a fast sequence. Verify live, scripted at speed (no waits between",
-  "    clicks) as well as by hand: (a) double-clicking the form's Save adds exactly ONE row",
-  "    (the form ignores a second Save within about 0.6 s of the last save); (b) double-",
-  "    clicking a row's \"Delete trade…\" opens the delete confirmation and deletes NOTHING; the confirmation's",
-  "    Delete button and its Keep button ignore clicks in their first ~0.45 s, so a double",
-  "    click can neither delete nor instantly dismiss the prompt; after a short pause one",
-  "    Delete click deletes exactly one row; double-clicking Delete deletes exactly one row;",
-  "    (c) the same ~0.45 s guard applies to the retag's \"Move\", Edit ₿'s \"Apply\" and the red \"Clear",
-  "    everything\" button; (d) rapid add / edit / delete: add 8–20 buys in quick succession,",
-  "    then retag, edit ₿, and delete them in random order with no waits — afterwards ids are",
-  "    unique, localStorage equals the on-screen ledger, every total equals the sum of its",
-  "    rows (recompute by hand), no row shows NaN, and deleting every row returns to the empty",
-  "    state; (e) clicking ticker/side/account toggles fifty times quickly must not throw or",
-  "    duplicate anything; (f) opening and closing the form, demo, import and Clear-all boxes",
-  "    rapidly must leave a consistent screen. The browser console must show no uncaught",
-  "    errors during any of this (errors caused by feeds you deliberately blocked, such as",
-  "    \"Failed to load resource\", are expected and must be named, not ignored).",
-  "",
-  "ADVERSARIAL PASS — REQUIRED. Dedicate a separate, clearly labelled section of your report",
-  "to trying to break the file. You must attempt AT LEAST each of these, in both browsers,",
-  "and record for each: what you did, what you expected, what happened, LIVE/STUBBED/",
-  "SOURCE-ONLY, and a screenshot or numbers. Add your own attacks beyond this list.",
-  " A1. Corrupt localStorage, every variant: ledger = bare string, 42, [null], hello,",
-  "     truncated array, empty string, \"[]\", \"{}\", a 50 MB string, a very deep nested array,",
-  "     an array of 10,000 rows, rows with duplicate ids, ids as strings, negative ids,",
-  "     missing fields, extra fields, shares as strings, tradedOn as a number, a lock with",
-  "     NaN/Infinity (use JSON that parses to null or huge numbers); cache = garbage, [],",
-  "     quotes with future timestamps, quotes with no timestamp, prices as strings or 0 or",
-  "     negative; the mode key set to demo/garbage (a mode of demo with no demo ledger opens the real",
-  "     ledger, not an empty demo); the .damaged key already present.",
-  " A2. Malformed imports: every case in item 7, plus an empty file, a 20 MB file, a UTF-8 BOM,",
-  "     JSON with comments, duplicated keys, a transactions list of 10,000 rows, rows with",
-  "     Unicode and RTL text in notes, an envelope with the wrong version, and a file that",
-  "     is valid but replaces a large ledger (the replace confirmation must appear first). An",
-  "     envelope naming another app, or a version other than 1, must be refused.",
-  " A3. XSS and injection: notes, account names (in import), tickers, dates and lock fields",
-  "     containing <script>, <img src=x onerror=...>, \"><svg onload=...>, javascript: URLs,",
-  "     template literals and HTML entities; entered in the form, in imports and in stored",
-  "     localStorage. Nothing may execute, and the text must display literally.",
-  " A4. Huge and tiny numbers: shares/price/BTC at 1e-12, 1e-8, 0.00000001, 999999.99999999,",
-  "     1,000,000, 1,000,001, 1e21, 1e308; hundreds of buys; a price of 0.01 with 1,000,000",
-  "     shares; check rounding, display formatting, exponent notation, negative zero and that",
-  "     totals stay exact to the cent.",
-  " A5. Timezones and DST around 4:00 pm ET: run the browser with its time zone set to",
-  "     America/Toronto, America/Los_Angeles, Pacific/Auckland, Asia/Tokyo and UTC. The lock",
-  "     must always use 4:00 pm America/New_York of the TRADE DATE, never the browser's local",
-  "     4 pm. Test trade dates on both sides of the DST changes: 2026-03-08 (spring forward),",
-  "     2026-03-09, 2026-10-30 (EDT, 20:00 UTC), 2026-11-01 (the day clocks fall back),",
-  "     2026-11-02 (EST, 21:00 UTC). Verify the exact UTC instant of the BTC point used for",
-  "     each. Also test a buy dated TODAY at 3:59:59 pm, 4:00:00 pm, 4:59:59 pm and 5:00:01 pm",
-  "     ET, and at 11:59 pm and 12:01 am ET (the New York date rolls over), using a fake clock.",
-  " A6. A clock set to the FUTURE and to the PAST: the system date one day, one year and ten",
-  "     years ahead; a trade dated \"tomorrow\" in New York when the browser is already on the",
-  "     next calendar day (UTC midnight edge); a clock earlier than the data; stale-quote logic",
-  "     with a skewed clock. The future-date refusal must follow the New York date and never",
-  "     accept a date that has not happened there.",
-  " A7. Offline mid-save: go offline (and block individual feeds) while saving a buy, while a",
-  "     lock is in flight, while an import is applied and during Clear all; also close the tab",
-  "     mid-lock and reopen it. Nothing may be lost, duplicated or half-written; an unlocked",
-  "     buy must lock later; localStorage must stay valid JSON. Fill localStorage to its quota",
-  "     (or make setItem throw) and save: the file must say so rather than lose data silently.",
-  " A8. CNBC schema change: stub the CNBC feed with an empty body, HTTP 200 with wrong JSON,",
-  "     a missing barData/priceBars, bars with string closes, null closes, close 0, negative",
-  "     closes, duplicated dates, unsorted bars, bars in another timezone format, one extra",
-  "     day, a missing day, a 429/500/502/timeout, an HTML error page and a huge response.",
-  "     The file must never lock from malformed data; the buy must stay unlocked with an honest",
-  "     message and Edit ₿ must still work. Also test an adjusted-looking close (a stub whose",
-  "     closes differ from the real unadjusted ones) only to confirm the file uses whatever",
-  "     bar is for the trade date and the right tradeTime.",
-  " A9. Rate limits and source failures: CoinGecko 429 / 401 / 5xx / empty array / points more",
-  "     than 90 minutes from 4 pm / points in the wrong order; Coinbase and Bitstamp failing in",
-  "     every combination; Frankfurter 404 / 429 / missing rate / a rate of 0 / a weekend date;",
-  "     TradingView, CoinGecko or Frankfurter live values of 0, null, negative or stale (a bad",
-  "     live value must never be shown or used — the feed counts as failed and the last",
-  "     good value stays, flagged stale; for BTC, only once Coinbase's ticker has failed",
-  "     too); Coinbase's ticker with a price of \"0\", text that is not a number, a missing",
-  "     time, or its stats failing; Yahoo proxies hanging for 60 s.",
-  "     Try ten buys at once (a burst) and confirm the file neither floods the feeds nor locks",
-  "     any buy from another buy's data.",
-  "A10. Multiple open tabs: open the file in two tabs of the same profile (file:// shares",
-  "     localStorage). Add, edit, delete, import, Clear all and enter demo in tab A, then act in",
-  "     tab B WITHOUT reloading. Look for lost updates, resurrected deleted rows, one tab",
-  "     overwriting the other's ledger or lock, duplicate ids, and a stale tab saving over new",
-  "     data. Report what happens and whether any data is lost. Expected: a tab reloads the",
-  "     ledger as soon as another tab saves or clears it, so nothing is lost or brought back.",
-  "     Where the browser sends no change notice to the open tab (WebKit/Safari), the tab",
-  "     still picks the change up within about 3 seconds while visible, and at once when it",
-  "     comes back into view or gets focus.",
-  "     If tab A enters or exits demo while tab B has a trade typed in, tab B must never save",
-  "     it into the other ledger: the typed trade is cleared and the form names what was",
-  "     dropped. The saved-data banner names each issue once however often the other tab",
-  "     saves, and one click on its Export button downloads one file. A tab must never save",
-  "     over data another tab saved after it last read it, even before the change notice",
-  "     arrives (simulate it by writing the ledger key from tab B's own console, which fires",
-  "     no notice in tab B, then Save in tab B): the latest data must be kept and shown, the",
-  "     typed trade kept in the form with a message, and a second Save must add it on top.",
-  "     If any part of the page throws while drawing, the rest must still draw and a notice",
-  "     must say which part failed.",
-  "A11. More: tampering with the page's own functions from devtools is out of scope, but",
-  "     unusual user behaviour is in scope — pasting a number with commas or spaces, using",
-  "     \",\" as a decimal separator, entering scientific notation, a date typed by hand in",
-  "     many formats, an emoji in a note, a note of exactly 120 characters, back/forward and",
-  "     reload mid-form, and zooming the page to 400%.",
-  "",
-  "LIMITS ON YOUR CLAIMS. Do not stop early. Do not summarise checks you did not run. If you",
-  "ran out of time or a check was impossible, say exactly which ones and why; list them under",
-  "\"NOT RUN\". An unexplained gap is a failure of the review. Never write \"likely fine\",",
-  "\"should work\" or \"appears to\" for something you did not test.",
-  "",
-  "PREVIOUSLY KNOWN DEFECTS — RE-PROBE EVERY ONE. An earlier review of an earlier version of the",
-  "file found 6 major (M1–M6) and 10 minor (m1–m10) defects, all since fixed. Re-run each",
-  "repro below LIVE in both browsers as an explicit regression probe and report PASS/FAIL",
-  "with numbers. A single failure is a defect of at least the original severity.",
-  " M1. Import reachable from demo. Repro: add a real trade; choose an import file (the",
-  "     \"Replace my data with the file\" box appears); click Demo. Expected: the confirm box is",
-  "     gone, #importDoBtn is not reachable, entering demo and exiting demo never changes the",
-  "     real key, and a reload shows the original real ledger. Also run it with a file whose",
-  "     buys carry locks and a file whose buys do not.",
-  " M2. Impossible saved locks. Repro: set btcHoldingsStandalone.real.v1 to",
-  "     [{\"id\":1,\"ticker\":\"IBIT\",\"side\":\"buy\",\"shares\":100,\"price\":25,\"tradedOn\":\"2026-11-10\",",
-  "     \"btcQty\":-1,\"costUsd\":-5}] and reload. Expected: no \"₿ -1.000000\" anywhere; the bad lock is",
-  "     stripped, the buy re-locks from trade-date prices, and the damaged banner explains. Also",
-  "     test a row with btcQty but costUsd null (half-present lock), and btcQty 0.",
-  " M3. Import accepts a wallet buy whose lock contradicts its amount. Repro: import",
-  "     [{\"ticker\":\"BTC\",\"side\":\"buy\",\"shares\":0.05,\"price\":48000,\"tradedOn\":\"2026-11-10\",",
-  "     \"btcQty\":10,\"costUsd\":1}]. Expected: rejected, ledger untouched (never ₿ 10.000000,",
-  "     entry $0.10, basis -99.50%). A valid bare-array wallet row imports with lock",
-  "     amount, cost amount x price and entry = price.",
-  " M4. Unparseable ledger silently treated as empty then overwritten. Repro: set the ledger key",
-  "     to the raw string hello (and separately to a truncated array whose first trade is",
-  "     valid), reload, add one trade. Expected: banner and \"Export damaged data\" shown, the raw",
-  "     text kept under the .damaged key and still present after the add, exported bytes equal",
-  "     to the raw text, Clear all wipes it.",
-  " M5. Preview disagreed with the save for backdated trades. Repro: item 13's BACKDATED-SELL",
-  "     PROBE (+$250.00 / $31.67 for the sell dated between the two buys; +$0.00 / $30.00 when",
-  "     dated after both; warning when before any buy). BTC-independent figures (shares, average,",
-  "     realized) must match exactly.",
-  " M6. Buy locked from stale cached prices. Repro: seed the cache with BTC and IBIT quotes 3 days",
-  "     old, block every feed, add IBIT 100 @ 24 dated TODAY (and again dated an earlier",
-  "     weekday). Expected: saved UNLOCKED with the \"not yet available\" placeholders and \"—\"",
-  "     preview BTC fields; no number from the stale cache anywhere; it locks later from fresh",
-  "     data and then never moves. Also a quote with no timestamp, and a BTC quote 2 days old.",
-  " m1. Wallet delete-refusal message said \"shares\". Repro: buy 0.05 BTC, sell 0.02 BTC, delete",
-  "     the buy. Expected: message names Bitcoin/BTC, not \"shares\" (ETF rows still say shares).",
-  " m2. Importing the JSON value null threw an uncaught TypeError. Repro: import a file that",
-  "     contains only null. Expected: \"does not contain a transactions list — nothing was",
-  "     imported\", no page error.",
-  " m3. Raw unparseable cache was reset silently. Repro: cache key = garbage (raw text) and",
-  "     \"garbage\" (JSON string). Expected: banner for both, page renders.",
-  " m4. Stored ledger not checked against the funding rule on load. Repro: item 2's lone stored",
-  "     sell. Expected: sell kept, banner names it.",
-  " m5. \"Not yet available\" shown when locks exist and only a live price is missing. Repro:",
-  "     locked wallet buy with every feed blocked; locked IBIT with its quote missing. Expected:",
-  "     plain \"—\" for BTC-basis P&L; the placeholder only for an UNLOCKED buy.",
-  " m6. All feeds failed but nothing marked stale. Repro: load live, then block every feed and",
-  "     refresh. Expected: last values kept; stale badges on the summary, the strip, and each",
-  "     held Holdings row; no badges when fresh; badges survive a reload.",
-  " m7. Form wiped typed values after an error or a click. Repro: shares 5, price 0, note",
-  "     \"keep me\", Save. Expected: error shown, fields still hold 5 and \"keep me\"; same after a",
-  "     ticker/side/account click.",
-  " m8. Demo labelled only in the banner. Expected: a Demo tag on the summary,",
-  "     the Holdings heading and the History heading; the wallet buy's note says it is demo.",
-  " m9. BTC's price move shown outside the market strip. Expected: the strip shows \"● LIVE",
-  "     BTC/USD $price ±%\"; the BTC wallet's Holdings details show the price",
-  "     only, with no percentage; ETF details keep their own daily percentage.",
-  "m10. History chip missing when impliedBtcPrice was absent. Repro: import a locked FBTC row",
-  "     without impliedBtcPrice. Expected: the row shows \"Held ₿ … · Entry $…\" (entry = costUsd",
-  "     / btcQty).",
-  "",
-  "COVERAGE MATRIX — REQUIRED. End your report with one table whose rows are items 1–15, 8a,",
-  "8b, 8c, the Adversarial attacks A1–A11 and the regression probes M1–M6, m1–m10, and whose",
-  "columns are: Chromium LIVE, Chromium STUBBED, Chromium SOURCE-ONLY, Firefox LIVE, Firefox",
-  "STUBBED, Firefox SOURCE-ONLY, Result (PASS / FAIL / N/A / NOT RUN), Defects found (ids).",
-  "Every cell must be filled; an empty cell means the check was not done and is a gap. Also",
-  "list which exact figures you recomputed from your own fetched feeds (inputs and result).",
-  "",
-  "FINISH WITH A VERDICT: release-ready, or the numbered list of fixes required first, each",
-  "with its severity, code location, repro and numeric counterexample. Show your worked",
-  "numbers for items 1, 3 (every RULE, including the Sunday 2026-11-01 case and the TSX-only",
-  "and US-only holiday cases), 6 and 13 so the owner can verify them independently, list",
-  "which checks you ran live in a browser vs stubbed vs from source only, record the file's",
-  "SHA-256 and the browsers and versions used, and list everything you did NOT run. State the",
-  "defect count by severity. Do not stop until every row of the coverage matrix is filled."
-].join("\n");
-REVIEW_PROMPT += "\n";
 
 /* ---------------- storage ---------------- */
 var LS = {
@@ -1583,14 +740,6 @@ function localTime(iso) {
   var d = new Date(iso);
   if (isNaN(d.getTime())) return "—";
   return d.toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-}
-// A check's time, with its date only when it was not today.
-function checkedTime(iso) {
-  if (!iso) return "—";
-  var d = new Date(iso);
-  if (isNaN(d.getTime())) return "—";
-  if (d.toDateString() !== new Date().toDateString()) return localTime(iso);
-  return d.toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" });
 }
 function todayLocal() {
   var d = new Date();
@@ -2611,8 +1760,9 @@ var formState = { armedAt: 0, savedAt: 0, open: null, ticker: "IBIT", account: n
 
 /* Which Holdings row's details are shown: in memory only, and back to
    the first row on a reload or a mode switch. */
-var viewState = { mode: null, hold: null };
-function syncView() { if (viewState.mode !== mode) { viewState.mode = mode; viewState.hold = null; } }
+var viewState = { mode: null, hold: null, histAll: false };
+function syncView() { if (viewState.mode !== mode) { viewState.mode = mode; viewState.hold = null; viewState.histAll = false; } }
+var HISTORY_SHOWN = 10; // History shows this many latest trades until "Show all"
 /* History rows: one ⋯ menu open at a time. A row's menu also stays open
    while one of its confirmations (delete, retag, Edit ₿) is showing. */
 function rowMenuOpen(id) {
@@ -2643,7 +1793,8 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw) {
     "<p class=\"small dim\" style=\"margin:0\">" + esc(account || "Untagged") + " ·\u00a0" + (side === "buy" && !isBtc ? "BTC at trade-date prices" : "at current prices") + "</p></div>";
   var s = Number(sharesRaw), p = Number(priceRaw);
   if (!sharesRaw || !priceRaw || !isFinite(s) || s <= 0 || !isFinite(p) || p <= 0) {
-    return head + "<p class=\"small dim\" style=\"margin:8px 0 0\">Enter " + (isBtc ? "an amount" : "shares") + " and a price to see the result.</p>";
+    // Nothing to preview yet: one line.
+    return "<p class=\"small dim\" style=\"margin:0\"><span class=\"stat-label\" style=\"display:inline;margin-right:4px\">Preview</span> Enter " + (isBtc ? "an amount" : "shares") + " and a price.</p>";
   }
   if (!isRealDate(dateRaw) || dateRaw > nyToday()) {
     return head + "<p class=\"small dim\" style=\"margin:8px 0 0\">Pick a trade date (today or earlier) to see the result.</p>";
@@ -2752,21 +1903,11 @@ function renderMarket() {
   $("btcStrip").innerHTML = btcQs ? esc(money(btcQs.price, "USD")) + " " + pnlHtml(btcQs.changePercent) + btcViaHtml() + (quoteStale("BTC") ? staleBadge("stale") : "") : "—";
   $("fxRate").textContent = fxQ && fxQ.price != null ? fxQ.price.toFixed(4) : "—";
   $("fxStale").innerHTML = fxQ && (isFxStale(fxQ) || feedState.failed.USDCAD) ? staleBadge("stale rate") : "";
-  $("fxAsOf").textContent = "Rate of " + fxRateDateLabel(fxQ ? fxQ.asOf : null) +
-    " ·\u00a0checked " + checkedTime(fxQ ? fxQ.fetchedAt : null);
+  // The daily rate's own date. The time of the prices is at the top of the summary.
+  $("fxAsOf").textContent = fxQ && fxQ.asOf ? "·\u00a0rate of " + fxRateDateLabel(fxQ.asOf) : "";
   var err = $("feedError");
   if (feedState.lastError) { err.style.display = "block"; err.textContent = feedState.lastError; }
   else err.style.display = "none";
-}
-
-/* A BTC difference, signed by its value at the shown precision, so a
-   difference that rounds to zero never shows a sign. */
-function signedBtc(v) {
-  if (v == null || !isFinite(v)) return "—";
-  var d = (v !== 0 && Math.abs(v) < 0.0000005) ? 8 : 6, f = Math.pow(10, d);
-  var r = Math.round(v * f) / f;
-  if (r === 0) return btcFmt(0);
-  return (r > 0 ? "+" : "−") + btcFmt(Math.abs(r));
 }
 
 function renderHero(data, hasTx) {
@@ -2778,7 +1919,9 @@ function renderHero(data, hasTx) {
   // fully closed ledger nothing will arrive, so the entry and ₿ P&L
   // show their final plain "—" instead.
   var anyHeld = data.positions.some(function (p) { return p.shares > 0; });
-  $("heroScope").textContent = "BTC held";
+  // Before the first trade the summary shows the market prices only.
+  $("summary").classList.toggle("empty", !hasTx);
+  $("heroScope").textContent = hasTx ? "BTC held" : "Prices";
   $("heroBtc").textContent = hasTx ? btcFmt(t.btcEquivalent) : "—";
   var pending = t.btcEquivalent == null && hasTx;
   $("heroPending").innerHTML = (mode === "demo" ? "<span class=\"tag tag-demo\">Demo</span>" : "") +
@@ -2787,23 +1930,17 @@ function renderHero(data, hasTx) {
   // Live figures built on a stale or failed quote are marked as such.
   var liveStale = anyHeld && (quoteStale("BTC") || data.positions.some(function (p) { return p.shares > 0 && quoteStale(p.ticker); }));
   $("heroLiveTime").innerHTML = (btcQ ? "as of " + esc(localTime(btcQ.asOf)) : "") + (liveStale ? staleBadge("stale") : "");
-  // The BTC-basis P&L as a BTC difference: the holdings' live worth in
-  // BTC minus the BTC held (fixed at purchase), and the same as a %.
-  // It is the holdings' own performance in BTC terms, not Bitcoin's
-  // price move (that is in the market lines below).
-  var diff;
-  if (hasTx && t.btcBasisPnlPct != null) {
-    diff = "<span class=\"" + pnlCls(Math.round(t.btcBasisPnlPct * 100) / 100) + "\">" + esc(signedBtc(t.btcValueLive - t.btcEquivalent)) +
-      " (" + esc(pctFmt(t.btcBasisPnlPct)) + ")</span> <span class=\"dim\">since purchase</span>";
-  } else {
-    diff = "<span class=\"dim\">Since purchase</span> " + (hasTx && anyHeld && t.btcEquivalent == null ? "<span class=\"dim\">— &middot;&nbsp;Not yet available</span>" : "—");
+  // One line under the BTC held: the holdings' live worth in BTC and,
+  // in brackets, how far it is from the BTC held (fixed at purchase).
+  // That is the holdings' own performance in BTC terms, not Bitcoin's
+  // price move (that is in the market strip). Nothing held: no line.
+  var worthLine = "", note = "";
+  if (hasTx && anyHeld) {
+    worthLine = "<span class=\"dim\">Now worth</span> " + esc(btcFmt(t.btcValueLive)) +
+      (t.btcBasisPnlPct != null ? " (" + pnlHtml(t.btcBasisPnlPct) + ")" : "");
+    if (t.btcEquivalent == null && t.btcValueLive != null) note = "That is today's value, not the BTC held, which shows once the trade-date prices are in.";
   }
-  var note = "";
-  if (hasTx && anyHeld && t.btcValueLive != null) {
-    note = "At today's prices your holdings are worth " + btcFmt(t.btcValueLive) + "." +
-      (t.btcEquivalent == null ? " That is today's value, not the BTC held, which shows once the trade-date prices are in." : "");
-  }
-  $("heroHeldNote").innerHTML = "<p class=\"mono\" style=\"margin:8px 0 0;font-size:13px\">" + diff + "</p>" +
+  $("heroHeldNote").innerHTML = (worthLine ? "<p class=\"mono\" style=\"margin:8px 0 0;font-size:13px\">" + worthLine + "</p>" : "") +
     (note ? "<p class=\"small dim\" style=\"margin:4px 0 0\">" + esc(note) + "</p>" : "");
   function stat(label, main, sub) {
     return "<div><p class=\"stat-label\">" + label + "</p><p class=\"sum-val\" style=\"font-size:clamp(14px, 4.6vw, 18px)\">" + main + "</p>" +
@@ -2851,7 +1988,9 @@ function holdingDetail(p, data) {
   function item(label, valueHtml, subHtml) {
     return "<div><dt>" + label + "</dt><dd>" + valueHtml + (subHtml ? "<span class=\"dd-sub\">" + subHtml + "</span>" : "") + "</dd></div>";
   }
-  var other = cur === "USD" ? money(p.marketValueCad, "CAD") : money(p.marketValueUsd, "USD");
+  // The row above gives BTC held, worth and profit in USD; the details add
+  // the rest, and the asset in Canadian dollars (FBTC's own currency).
+  var inCad = cur === "CAD";
   var h = "<div class=\"detail\" id=\"holdDetail\" role=\"region\" aria-label=\"" + p.ticker + " details\">" +
     "<div style=\"display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px\"><p class=\"mono\" style=\"margin:0;font-size:15px;font-weight:700\">" + p.ticker + "</p>" +
     "<span class=\"small dim\">" + esc(p.name) + "</span>" + (p.btcEquivalent == null ? "<span class=\"tag tag-warn\">! Not yet available</span>" : "") + "</div>";
@@ -2868,13 +2007,14 @@ function holdingDetail(p, data) {
   h += "<dl>" +
     item(isBtc ? "Amount &middot;&nbsp;avg price" : "Shares &middot;&nbsp;avg cost", esc(amountFmt(p.shares, isBtc)) + " &middot;&nbsp;" + esc(money(p.avgCost, cur))) +
     item("Price now &middot;&nbsp;live", esc(money(p.currentPrice, cur)) + (isBtc ? btcViaHtml() : " " + pnlHtml(p.priceChangePercent)) + (quoteStale(p.ticker) ? staleBadge("stale") : "")) +
-    (p.avgBtcEntryPriceUsd != null ? item("Avg entry", esc(money(p.avgBtcEntryPriceUsd, "USD")), "per BTC")
+    // BTC's average entry is its average price, just above; its worth in
+    // BTC is its amount.
+    (isBtc ? "" : p.avgBtcEntryPriceUsd != null ? item("Avg entry", esc(money(p.avgBtcEntryPriceUsd, "USD")), "per BTC")
       : item("Avg entry", "—", p.btcEquivalent == null ? "Not yet available" : "")) +
-    (p.btcBasisPnlPct != null ? item("&#8383; P&amp;L", pnlHtml(p.btcBasisPnlPct))
-      : item("&#8383; P&amp;L", "<span class=\"dim\">—</span>", p.btcEquivalent == null ? "Not yet available" : "")) +
-    (isBtc ? "" : item("Worth in &#8383; now &middot;&nbsp;live, not held", esc(btcFmt(p.btcValueLive)))) +
-    item("Worth", esc(money(p.marketValueNative, cur)), p.marketValueNative != null ? esc(other) : "") +
-    item("Profit", p.unrealizedPnlNative == null ? "—" : "<span class=\"" + pnlCls(cents0(p.unrealizedPnlNative)) + "\">" + esc(signedMoney(p.unrealizedPnlNative, cur)) + "</span> " + pnlHtml(p.unrealizedPnlPct)) +
+    (isBtc ? "" : item("Worth in &#8383; now", esc(btcFmt(p.btcValueLive)),
+      p.btcBasisPnlPct != null ? pnlHtml(p.btcBasisPnlPct) + " vs &#8383; held" : p.btcEquivalent == null ? "Change not yet available" : "")) +
+    item("Worth &middot;&nbsp;CAD", esc(money(inCad ? p.marketValueNative : p.marketValueCad, "CAD"))) +
+    (inCad ? item("Profit &middot;&nbsp;CAD", p.unrealizedPnlNative == null ? "—" : "<span class=\"" + pnlCls(cents0(p.unrealizedPnlNative)) + "\">" + esc(signedMoney(p.unrealizedPnlNative, cur)) + "</span> " + pnlHtml(p.unrealizedPnlPct)) : "") +
     item("Realized", cents0(p.realizedPnlNative) !== 0 ? "<span class=\"" + pnlCls(cents0(p.realizedPnlNative)) + "\">" + esc(signedMoney(p.realizedPnlNative, cur)) + "</span>" : "—") +
     "</dl></div>";
   return h;
@@ -2970,7 +2110,7 @@ function renderAccounts(data) {
     var pct = priced ? (t.valueUsd / total) * 100 : null;
     var more = line(name, t, true);
     h += "<tr data-acct-row=\"" + esc(name) + "\"" + (more ? " class=\"acct-has-line\"" : "") + "><th scope=\"row\"><span class=\"hold-tk\">" + esc(name) + "</span><span class=\"hold-sub\">" + esc(assets) + "</span>" +
-      (pct != null ? "<span class=\"acct-bar\" aria-hidden=\"true\"><i style=\"width:" + pct.toFixed(2) + "%\"></i></span>" : "") + "</th>" +
+      "</th>" +
       (t.btcEquivalent != null ? "<td style=\"color:var(--accent)\">" + esc(amountFmt(t.btcEquivalent, true)) + "</td>" : "<td>—<span class=\"badge badge-sm\">Not yet available</span></td>") +
       "<td><span class=\"nw\">" + esc(t.valueUsd != null ? money(t.valueUsd, "USD") : "—") + "</span>" +
       (pct != null ? "<span class=\"num-sub dim nw\">" + pct.toFixed(1) + "%<span class=\"sr-only\"> of the total worth</span></span>" : "") + "</td>" +
@@ -2995,8 +2135,8 @@ function renderForm(hasTx) {
   }
   var cur = formState.ticker === "FBTC" ? "CAD" : "USD";
   var isBtc = formState.ticker === "BTC";
-  var h = "<form class=\"card\" id=\"txForm\"><h2 class=\"display\" style=\"font-size:16px;margin:0\">Add</h2>";
-  h += "<p class=\"stat-label\" style=\"margin-top:16px\">1 &middot;&nbsp;Asset and account</p><div class=\"seg seg3\" role=\"group\" aria-label=\"Ticker\" style=\"margin-top:6px\">";
+  var h = "<form class=\"card\" id=\"txForm\"><h2 class=\"display\" style=\"font-size:16px;margin:0\">Add trade</h2>";
+  h += "<p class=\"small dim\" style=\"margin:16px 0 0\">Asset</p><div class=\"seg seg3\" role=\"group\" aria-label=\"Asset\" style=\"margin-top:6px\">";
   ["IBIT", "FBTC", "BTC"].forEach(function (t) {
     h += "<button type=\"button\" data-ticker=\"" + t + "\" aria-pressed=\"" + (formState.ticker === t) + "\">" + t + " ·\u00a0" + (t === "FBTC" ? "CAD" : "USD") + "</button>";
   });
@@ -3006,12 +2146,12 @@ function renderForm(hasTx) {
     h += "<button type=\"button\" data-account=\"" + (a || "") + "\" aria-pressed=\"" + (formState.account === a) + "\">" + (a || "Untagged") + "</button>";
   });
   h += "</div>";
-  h += "<p class=\"stat-label\" style=\"margin-top:16px\">2 &middot;&nbsp;Side</p><div class=\"seg\" role=\"group\" aria-label=\"Buy or sell\" style=\"margin-top:6px\">";
+  h += "<p class=\"small dim\" style=\"margin:12px 0 0\">Side</p><div class=\"seg\" role=\"group\" aria-label=\"Buy or sell\" style=\"margin-top:6px\">";
   ["buy", "sell"].forEach(function (s) {
     h += "<button type=\"button\" data-side=\"" + s + "\" aria-pressed=\"" + (formState.side === s) + "\" style=\"text-transform:capitalize\">" + s + "</button>";
   });
   h += "</div>";
-  h += "<p class=\"stat-label\" style=\"margin-top:16px\">3 &middot;&nbsp;Trade</p><div class=\"grid2\" style=\"margin-top:6px\">" +
+  h += "<div class=\"grid2\" style=\"margin-top:12px\">" +
     "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Amount (BTC)" : "Shares") + "</span><input id=\"fShares\" inputmode=\"decimal\" placeholder=\"" + (isBtc ? "0.050000" : "0.0000") + "\" aria-label=\"" + (isBtc ? "Amount in Bitcoin" : "Shares") + "\" type=\"number\" min=\"0\" step=\"any\" required></label>" +
     "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Price per BTC (USD)" : "Price per share (" + cur + ")") + "</span><input id=\"fPrice\" inputmode=\"decimal\" placeholder=\"0.00\" aria-label=\"" + (isBtc ? "Price per Bitcoin in USD" : "Price per share in " + cur) + "\" type=\"number\" min=\"0\" step=\"any\" required></label></div>";
   h += "<div class=\"stack1\" style=\"margin-top:12px\">" +
@@ -3116,6 +2256,7 @@ function renderForm(hasTx) {
     formState.formError = null;
     formState.draft = null;
     formState.savedAt = Date.now();
+    formState.lastSaved = { id: candidate.id, mode: mode };
     // Back to the asset's default account: the next trade never silently
     // inherits the account picked for this one.
     formState.account = defaultAccount(formState.ticker);
@@ -3260,8 +2401,22 @@ function renderTxs(data) {
   section.style.display = "block";
   section.querySelector("h2").innerHTML = "History" + (mode === "demo" ? " <span class=\"tag tag-demo\">Demo</span>" : "");
   var sorted = all.slice().sort(function (a, b) { return a.tradedOn < b.tradedOn ? 1 : a.tradedOn > b.tradedOn ? -1 : b.id - a.id; });
+  // A long history shows its latest trades; the rest are a click away.
+  // Always shown: a buy still waiting for its BTC amount (its status is
+  // on its row), the trade just saved, and a row whose menu is open.
+  var shownIds = null;
+  if (!viewState.histAll && sorted.length > HISTORY_SHOWN) {
+    shownIds = {};
+    var saved = formState.lastSaved && formState.lastSaved.mode === mode ? formState.lastSaved.id : null;
+    sorted.forEach(function (tx, i) {
+      var f = data.fixedById[tx.id];
+      if (i < HISTORY_SHOWN || tx.id === saved || rowMenuOpen(tx.id) ||
+        (tx.side === "buy" && tx.ticker !== "BTC" && !(f && f.btcQty != null))) shownIds[tx.id] = true;
+    });
+  }
   var h = "", month = null;
   sorted.forEach(function (tx) {
+    if (shownIds && !shownIds[tx.id]) return;
     var m = monthLabel(tx.tradedOn);
     if (m !== month) { h += (month !== null ? "</ul>" : "") + "<h3 class=\"month\">" + esc(m) + "</h3><ul class=\"txs\">"; month = m; }
     var cur = tx.ticker === "FBTC" ? "CAD" : "USD";
@@ -3284,11 +2439,10 @@ function renderTxs(data) {
     // Status stays on the row itself, never hidden in the menu.
     var chips = "";
     if (tx.side === "buy" && !isBtc && f.btcQty != null && f.btcPriceOnDate != null) {
-      chips += "<span class=\"chip-held\" title=\"" + esc(LOCK_TITLES[tx.lockSource] || "Locked when entered (earlier version)") + "\">&#9670; Held " + esc(btcFmt(f.btcQty)) + " &middot;&nbsp;Entry " + esc(money(f.btcPriceOnDate, "USD")) + (tx.lockSource === "manual" ? " &middot;&nbsp;Manual" : "") + "</span>";
+      chips += "<span class=\"chip-held\" title=\"" + esc(LOCK_TITLES[tx.lockSource] || "Locked when entered (earlier version)") + "\">&#9670; " + esc(btcFmt(f.btcQty)) + " &middot;&nbsp;Entry " + esc(money(f.btcPriceOnDate, "USD")) + (tx.lockSource === "manual" ? " &middot;&nbsp;Manual" : "") + "</span>";
       if (tx.lockSource === "prevClose" && tx.lockFrom) chips += "<span class=\"tag\" title=\"" + esc(LOCK_TITLES.prevClose) + "\">" + esc(nonTradingText(tx.lockFrom)) + "</span>";
     }
     if (tx.side === "buy" && !isBtc && f.btcQty == null) chips += "<span class=\"tag tag-warn\">" + esc(lockStatusText(tx)) + "</span>";
-    if (tx.side === "buy" && isBtc) chips += "<span class=\"chip-held\">&#9670; Held " + esc(btcFmt(tx.shares)) + " &middot;&nbsp;Entry " + esc(money(tx.price, "USD")) + "</span>";
     if (chips) h += "<p class=\"tx-chips\">" + chips + "</p>";
     var pcInfo = tx.side === "buy" && !isBtc && f.btcQty == null && lockStatus[mode + "|" + tx.id] === "priceCheck" ? lockCheck[mode + "|" + tx.id] : null;
     if (pcInfo) h += "<p class=\"small\" data-price-check=\"" + tx.id + "\" style=\"margin:4px 0 0;padding-left:50px;color:var(--warn);overflow-wrap:anywhere\">" + esc(priceCheckText(tx.ticker, tx.price, pcInfo)) + "</p>";
@@ -3312,7 +2466,7 @@ function renderTxs(data) {
           "<p class=\"small\" style=\"margin:0\">Move to " + esc(pt.account || "Untagged") + "? This re-attributes which buys fund each sell, so the figures for all accounts can move:</p>" +
           "<p class=\"mono\" style=\"font-size:12px;margin:4px 0 0\">Avg entry " + esc(money(pt.avgEntryBefore, "USD")) + " &rarr; " + esc(money(pt.avgEntryAfter, "USD")) + " per BTC &middot;&nbsp;BTC held " + esc(btcFmt(pt.btcHeldBefore)) + " &rarr; " + esc(btcFmt(pt.btcHeldAfter)) + " &middot;&nbsp;Realized " + esc(signedMoney(pt.realizedPnlBefore, "USD")) + " &rarr; " + esc(signedMoney(pt.realizedPnlAfter, "USD")) + "</p>" +
           "<div class=\"row-actions\" style=\"margin-top:8px\">" +
-          "<button type=\"button\" class=\"btn-accent\" data-tag-apply=\"" + tx.id + "\" aria-label=\"Move " + tx.ticker + " transaction to " + esc(pt.account || "Untagged") + "\">Move</button>" +
+          "<button type=\"button\" class=\"btn-accent\" data-tag-apply=\"" + tx.id + "\" aria-label=\"Move " + tx.ticker + " trade to " + esc(pt.account || "Untagged") + "\">Move</button>" +
           "<button type=\"button\" class=\"btn-ghost\" data-tag-cancel=\"1\">Cancel</button>" +
           "</div></div>";
       }
@@ -3320,7 +2474,7 @@ function renderTxs(data) {
       if (formState.confirmingDeleteId === tx.id) {
         h += "<div class=\"tx-box\"><p class=\"small\" style=\"margin:0\">Delete this trade? This can't be undone.</p>" +
           "<div class=\"row-actions\" style=\"margin-top:8px\">" +
-          "<button type=\"button\" class=\"btn-danger\" data-del-confirm=\"" + tx.id + "\" aria-label=\"Confirm delete " + tx.ticker + " transaction\">Delete</button>" +
+          "<button type=\"button\" class=\"btn-danger\" data-del-confirm=\"" + tx.id + "\" aria-label=\"Confirm delete " + tx.ticker + " trade\">Delete</button>" +
           "<button type=\"button\" class=\"btn-ghost\" data-del-cancel=\"1\">Keep</button></div></div>";
         if (formState.deleteError) h += "<p class=\"error\" role=\"alert\" style=\"margin:0;font-size:12px\">" + esc(formState.deleteError) + "</p>";
       } else {
@@ -3331,8 +2485,18 @@ function renderTxs(data) {
     h += "</li>";
   });
   h = month !== null ? h + "</ul>" : "<p class=\"dim\" style=\"font-size:14px;margin:8px 0 0\">Nothing here yet.</p>";
+  if (sorted.length > HISTORY_SHOWN) {
+    h += "<button type=\"button\" class=\"btn-ghost tx-more\" id=\"histMoreBtn\" aria-expanded=\"" + viewState.histAll + "\">" +
+      (viewState.histAll ? "Show only the latest " + HISTORY_SHOWN : "Show all " + sorted.length.toLocaleString("en-US") + " trades") + "</button>";
+  }
   var list = $("txList");
   list.innerHTML = h;
+  var moreBtn = $("histMoreBtn");
+  if (moreBtn) moreBtn.addEventListener("click", function () {
+    viewState.histAll = !viewState.histAll;
+    render();
+    var nb = $("histMoreBtn"); if (nb) nb.focus();
+  });
   function refocus(sel) { var el = list.querySelector(sel); if (el) el.focus(); }
   list.querySelectorAll("[data-menu]").forEach(function (b) {
     b.addEventListener("click", function () {
@@ -3440,14 +2604,14 @@ function renderTxs(data) {
       var target = null;
       txs.forEach(function (t) { if (t.id === id) target = t; });
       if (!target) {
-        formState.deleteError = "That transaction no longer exists — it may already have been deleted.";
+        formState.deleteError = "That trade no longer exists — it may already have been deleted.";
         render(); return;
       }
       var remaining = txs.filter(function (t) { return t.id !== id; });
       try {
         assertSellsFunded(remaining.filter(function (t) { return t.ticker === target.ticker && accountOf(t) === accountOf(target); }), target.ticker);
       } catch (e) {
-        formState.deleteError = "Deleting this transaction would leave a later sell with no " + (target.ticker === "BTC" ? "Bitcoin" : "shares") + " to cover it. Delete that sell first.";
+        formState.deleteError = "Deleting this trade would leave a later sell with no " + (target.ticker === "BTC" ? "Bitcoin" : "shares") + " to cover it. Delete that sell first.";
         render(); return;
       }
       if (mode === "demo") demoTxs = remaining; else realTxs = remaining;
@@ -3594,7 +2758,6 @@ function render() {
     $("enterDemoBtn").style.gridColumn = mode === "demo" ? "1 / -1" : "";
     $("dataActions").style.display = mode === "demo" ? "none" : "contents";
     $("loadingNote").style.display = "none";
-    $("emptyNote").style.display = all.length ? "none" : "block";
   });
   part("backup", renderBackup);
   part("market prices", renderMarket);
@@ -3870,7 +3033,7 @@ $("importFile").addEventListener("change", function () {
       if (parsed.version != null && parsed.version !== 1) { importError("That file is export version " + String(parsed.version).slice(0, 20) + "; this tracker reads version 1 only — nothing was imported."); return; }
     }
     var rows = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === "object" ? parsed.transactions : null);
-    if (!Array.isArray(rows)) { importError("That file does not contain a transactions list — nothing was imported."); return; }
+    if (!Array.isArray(rows)) { importError("That file does not contain a list of trades — nothing was imported."); return; }
     var cleaned = [], warnings = [];
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i] || {};
@@ -3931,8 +3094,8 @@ $("importFile").addEventListener("change", function () {
     });
     var box = $("importConfirm");
     box.style.display = "block";
-    box.innerHTML = "<p style=\"margin:0;font-size:14px\">Import <strong>" + pendingImport.length + "</strong> transactions from that file? " +
-      "This <strong>replaces</strong> your current " + realTxs.length + " transactions. Export a backup first if you are not sure.</p>" +
+    box.innerHTML = "<p style=\"margin:0;font-size:14px\">Import <strong>" + pendingImport.length + "</strong> trades from that file? " +
+      "This <strong>replaces</strong> your current " + realTxs.length + " trades. Export a backup first if you are not sure.</p>" +
       (warnings.length
         ? "<div class=\"error\" role=\"alert\" style=\"margin:10px 0 0;font-size:14px\"><p style=\"margin:0\">Check " + (warnings.length === 1 ? "this row" : "these rows") +
           " first. The form wouldn't accept " + (warnings.length === 1 ? "it" : "them") + ", but saved data can hold " + (warnings.length === 1 ? "it" : "them") +
@@ -3968,20 +3131,6 @@ $("importFile").addEventListener("change", function () {
   };
   reader.onerror = function () { importError("That file could not be read — nothing was imported."); };
   reader.readAsText(file);
-});
-
-/* ---------------- review prompt ---------------- */
-$("reviewPrompt").value = REVIEW_PROMPT;
-$("copyPromptBtn").addEventListener("click", function () {
-  var note = $("copyPromptNote");
-  function done(ok) { note.textContent = ok ? "Copied." : "Copy failed — select the text above and copy it manually."; }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(REVIEW_PROMPT).then(function () { done(true); }, function () { done(false); });
-  } else {
-    var ta = $("reviewPrompt");
-    ta.focus(); ta.select();
-    try { done(document.execCommand("copy")); } catch (e) { done(false); }
-  }
 });
 
 /* ---------------- home-screen version ----------------

@@ -191,6 +191,9 @@
   table.acct tbody th { padding: 8px 6px; }
   .acct-bar { display: block; height: 4px; margin-top: 5px; border-radius: 2px; background: var(--border); overflow: hidden; }
   .acct-bar i { display: block; height: 100%; min-width: 2px; border-radius: 2px; background: var(--dim); }
+  table.acct tr.acct-has-line > * { border-bottom: none; padding-bottom: 4px; }
+  table.acct td.acct-line { text-align: left; padding: 0 6px 10px; color: var(--dim); }
+  table.acct td.acct-out { color: var(--dim); }
   .nw { white-space: nowrap; }
   @media (min-width: 361px) { table.hold thead th { white-space: nowrap; } } /* narrower: a heading may wrap, the table still fits */
 
@@ -843,9 +846,11 @@ var REVIEW_PROMPT = [
   "   BTC/USD live and USD/CAD daily); + Add trade; Holdings (a distribution bar, one table",
   "   row per asset with worth and profit in USD, a total row, the selected",
   "   asset's details in its own currency, and closed positions with their realized",
-  "   result); Accounts (shown when two or more accounts hold something: one row per",
-  "   account, largest worth first, with its assets, BTC held, worth with its share of the",
-  "   total and a bar, and profit); History by month; Your data; Review prompt. Where this",
+  "   result); Accounts (one row per account that holds something, largest worth first,",
+  "   with its assets, BTC held, worth with its share of the total and a bar, and profit,",
+  "   and under it a small line with the account's average entry and realized result; then",
+  "   any account sold out with a realized result; shown when two or more accounts are",
+  "   listed); History by month; Your data; Review prompt. Where this",
   "   brief says \"hero\" it",
   "   means the summary, and \"card\" means a Holdings row with its details panel.",
   "10. EMPTY, UNLOCKED, PARTIAL AND JUST-CLEARED STATES. The placeholder rule in this item",
@@ -940,12 +945,17 @@ var REVIEW_PROMPT = [
   "    that sell in its old account without the buys to cover it, as must retagging a",
   "    sell into an account with no buys to cover it. ACCOUNTS SECTION: there is no per-account",
   "    view; every figure on the page covers all accounts. Between Holdings and History, an",
-  "    Accounts section (shown when two or more accounts, Untagged included, hold something)",
-  "    lists each such account, largest worth first: its assets, BTC held, worth in USD with",
-  "    its share of the total (and a bar), and profit. Check that each row equals that",
-  "    account's bucket maths, that the rows add up to the summary and the shares to 100%,",
-  "    and that an account with an unlocked buy shows \"—\" with a not-yet-available badge",
-  "    for BTC held, never a partial sum. FORM DEFAULTS: \"+ Add trade\" starts Untagged for",
+  "    Accounts section lists each account that holds something (Untagged included), largest",
+  "    worth first: its assets, BTC held, worth in USD with its share of the total (and a",
+  "    bar), and profit; under each, a small grey line gives the account's average entry",
+  "    and, when it has one, its realized P&L in USD. An account that sold everything but",
+  "    has a realized result follows as \"Sold out\" with its realized line. The section",
+  "    shows when two or more accounts are listed. Check that each row and line equals that",
+  "    account's bucket maths (the same as running the account's trades alone), that the",
+  "    rows add up to the summary (BTC held, worth, realized, and the entries weighted by",
+  "    BTC give the summary's average entry) and the shares to 100%, and that an account",
+  "    with an unlocked buy shows \"—\" with a not-yet-available badge for BTC held and",
+  "    \"Avg entry —\" on its line, never a partial figure. FORM DEFAULTS: \"+ Add trade\" starts Untagged for",
   "    an ETF; choosing BTC while Untagged selects Crypto, choosing an ETF while Crypto is",
   "    selected goes back to Untagged, and an account picked by hand otherwise stays; after",
   "    a save the account returns to that default for the asset. Trades entered",
@@ -2379,7 +2389,7 @@ function buildPortfolio(txs) {
   // Account slices: each account's own positions and totals.
   var accounts = [];
   ACCOUNT_KEYS.forEach(function (acct) {
-    var slicePositions = [], sliceBtc = 0;
+    var slicePositions = [], sliceBtc = 0, slicePool = { btc: 0, cost: 0 };
     ["IBIT", "FBTC", "BTC"].forEach(function (ticker) {
       var m = bucketMath[ticker + "|" + (acct || "")];
       if (!m) return;
@@ -2388,6 +2398,9 @@ function buildPortfolio(txs) {
       if (m.shares > 0) {
         if (m.btcHeld == null) sliceBtc = null;
         else if (sliceBtc != null) sliceBtc += m.btcHeld;
+        // The account's own average entry, pooled the way the summary's is.
+        if (m.btcHeld == null || m.costBasisUsdAtTrade == null) slicePool = null;
+        else if (slicePool) { slicePool.btc += m.btcHeld; slicePool.cost += m.costBasisUsdAtTrade; }
       }
     });
     if (!slicePositions.length) return;
@@ -2405,6 +2418,14 @@ function buildPortfolio(txs) {
     var sValueUsd = sumSlice(function (p) { return p.marketValueUsd; });
     var sValueCad = sumSlice(function (p) { return p.marketValueCad; });
     var sCostUsd = sumSlice(function (p) { return toUsd(p.costBasisNative, p.currency); });
+    // Realized over every bucket of the account, sold-out ones included,
+    // converted as the summary converts (null if a CAD result can't be yet).
+    var sRealizedUsd = 0;
+    for (var ri = 0; ri < slicePositions.length; ri++) {
+      var rv = toUsd(slicePositions[ri].realizedPnlNative, slicePositions[ri].currency);
+      if (rv == null) { if (slicePositions[ri].realizedPnlNative !== 0) { sRealizedUsd = null; break; } continue; }
+      sRealizedUsd += rv;
+    }
     accounts.push({
       account: acct,
       positions: slicePositions,
@@ -2412,7 +2433,9 @@ function buildPortfolio(txs) {
         valueUsd: sValueUsd, valueCad: sValueCad,
         unrealizedPnlUsd: (sValueUsd != null && sCostUsd != null) ? sValueUsd - sCostUsd : null,
         unrealizedPnlPct: (sValueUsd != null && sCostUsd != null && sCostUsd > 0) ? ((sValueUsd - sCostUsd) / sCostUsd) * 100 : null,
-        btcEquivalent: sliceBtc
+        btcEquivalent: sliceBtc,
+        avgBtcEntryPriceUsd: slicePool && slicePool.btc > 0 ? slicePool.cost / slicePool.btc : null,
+        realizedPnlUsd: sRealizedUsd
       }
     });
   });
@@ -2820,8 +2843,11 @@ function renderHoldings(data, txs) {
    something; with one, Holdings already names it on every row. */
 function renderAccounts(data) {
   var sec = $("accountsSection");
-  var rows = data.accounts.filter(function (a) { return a.positions.some(function (p) { return p.shares > 0; }); });
-  if (rows.length < 2) { sec.style.display = "none"; $("accountsBody").innerHTML = ""; return; }
+  var holds = function (a) { return a.positions.some(function (p) { return p.shares > 0; }); };
+  var rows = data.accounts.filter(holds);
+  // An account that sold everything keeps its realized result in view.
+  var out = data.accounts.filter(function (a) { return !holds(a) && (a.totals.realizedPnlUsd == null || cents0(a.totals.realizedPnlUsd) !== 0); });
+  if (rows.length + out.length < 2) { sec.style.display = "none"; $("accountsBody").innerHTML = ""; return; }
   sec.style.display = "block";
   $("accountsH").innerHTML = "Accounts" + (mode === "demo" ? " <span class=\"tag tag-demo\">Demo</span>" : "");
   // totals.valueUsd is null unless every holding is priced: only then do
@@ -2829,18 +2855,36 @@ function renderAccounts(data) {
   var total = data.totals.valueUsd;
   var priced = total != null && total > 0 && rows.every(function (a) { return a.totals.valueUsd != null; });
   if (priced) rows = rows.slice().sort(function (x, y) { return y.totals.valueUsd - x.totals.valueUsd; });
-  var h = "<div class=\"hold-wrap\"><table class=\"hold acct\"><caption class=\"sr-only\">Accounts. Each account's BTC held, worth with its share of the total, and profit, in US dollars.</caption>" +
+  // One small line under each account: its average entry (while it holds
+  // something) and its realized result (when it has one).
+  function line(name, t, held) {
+    var parts = [];
+    if (held) parts.push("Avg entry " + esc(t.avgBtcEntryPriceUsd != null ? money(t.avgBtcEntryPriceUsd, "USD") : "—"));
+    if (t.realizedPnlUsd == null) parts.push("Realized —");
+    else if (cents0(t.realizedPnlUsd) !== 0) parts.push("Realized <span class=\"" + pnlCls(cents0(t.realizedPnlUsd)) + "\">" + esc(signedMoney(t.realizedPnlUsd, "USD")) + "</span>");
+    // Each part stays whole; a wrapped line starts with its "·", never ends with it.
+    return parts.length ? "<tr class=\"acct-more\"><td colspan=\"4\" class=\"acct-line\"><span class=\"sr-only\">" + esc(name) + ": </span>" +
+      parts.map(function (x, i) { return "<span class=\"nw\">" + (i ? "&middot; " : "") + x + "</span>"; }).join(" ") + "</td></tr>" : "";
+  }
+  var h = "<div class=\"hold-wrap\"><table class=\"hold acct\"><caption class=\"sr-only\">Accounts. Each account's BTC held, worth with its share of the total, and profit, in US dollars, then its average entry and realized result.</caption>" +
     "<thead><tr><th scope=\"col\">Account</th><th scope=\"col\">&#8383; held</th><th scope=\"col\">Worth USD</th><th scope=\"col\">Profit USD</th></tr></thead><tbody>";
   rows.forEach(function (a) {
     var t = a.totals, name = a.account || "Untagged";
     var assets = a.positions.filter(function (p) { return p.shares > 0; }).map(function (p) { return p.ticker; }).join(" + ");
     var pct = priced ? (t.valueUsd / total) * 100 : null;
-    h += "<tr data-acct-row=\"" + esc(name) + "\"><th scope=\"row\"><span class=\"hold-tk\">" + esc(name) + "</span><span class=\"hold-sub\">" + esc(assets) + "</span>" +
+    var more = line(name, t, true);
+    h += "<tr data-acct-row=\"" + esc(name) + "\"" + (more ? " class=\"acct-has-line\"" : "") + "><th scope=\"row\"><span class=\"hold-tk\">" + esc(name) + "</span><span class=\"hold-sub\">" + esc(assets) + "</span>" +
       (pct != null ? "<span class=\"acct-bar\" aria-hidden=\"true\"><i style=\"width:" + pct.toFixed(2) + "%\"></i></span>" : "") + "</th>" +
       (t.btcEquivalent != null ? "<td style=\"color:var(--accent)\">" + esc(amountFmt(t.btcEquivalent, true)) + "</td>" : "<td>—<span class=\"badge badge-sm\">Not yet available</span></td>") +
       "<td><span class=\"nw\">" + esc(t.valueUsd != null ? money(t.valueUsd, "USD") : "—") + "</span>" +
       (pct != null ? "<span class=\"num-sub dim nw\">" + pct.toFixed(1) + "%<span class=\"sr-only\"> of the total worth</span></span>" : "") + "</td>" +
-      "<td>" + profitCell(t.unrealizedPnlUsd, t.unrealizedPnlPct) + "</td></tr>";
+      "<td>" + profitCell(t.unrealizedPnlUsd, t.unrealizedPnlPct) + "</td></tr>" + more;
+  });
+  out.forEach(function (a) {
+    var name = a.account || "Untagged", more = line(name, a.totals, false);
+    var assets = a.positions.map(function (p) { return p.ticker; }).join(" + ");
+    h += "<tr data-acct-row=\"" + esc(name) + "\" data-sold-out=\"1\"" + (more ? " class=\"acct-has-line\"" : "") + "><th scope=\"row\"><span class=\"hold-tk\">" + esc(name) + "</span><span class=\"hold-sub\">" + esc(assets) + "</span></th>" +
+      "<td colspan=\"3\" class=\"acct-out\">Sold out</td></tr>" + more;
   });
   $("accountsBody").innerHTML = h + "</tbody></table></div>";
 }

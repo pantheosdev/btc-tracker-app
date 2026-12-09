@@ -208,6 +208,7 @@
   .detail dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin: 10px 0 0; }
   .detail dt { font-size: 12px; color: var(--dim); }
   .detail dd { margin: 2px 0 0; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }
+  .detail dd .dd-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--dim); }
   ul.closed { list-style: none; margin: 12px 0 0; padding: 0; }
   ul.closed li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
   .data-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
@@ -369,7 +370,7 @@
     </div>
   </details>
 
-  <footer class="small dim" style="margin-top:32px;line-height:1.6"><p style="margin:0">Prices · CoinGecko · Coinbase · TradingView · Frankfurter (ECB)</p></footer>
+  <footer class="small dim" style="margin-top:32px;line-height:1.6"><p style="margin:0">Prices ·&nbsp;CoinGecko ·&nbsp;Coinbase ·&nbsp;TradingView ·&nbsp;Frankfurter&nbsp;(ECB)</p></footer>
 </main>
 <script>
 "use strict";
@@ -694,7 +695,11 @@ var REVIEW_PROMPT = [
   "   the pending import confirmation must disappear and nothing may be written; also try",
   "   importing while in demo. Entering demo while a real import is pending, and exiting",
   "   demo, must never alter the real key. Add a trade inside demo and confirm it lands in",
-  "   the demo ledger only.",
+  "   the demo ledger only. The sample carries a version (btcHoldingsStandalone.demoSeed.v1):",
+  "   a demo saved by an older build with a different sample (e.g. the wallet buy in Margin)",
+  "   or with no version is replaced by the current sample when the page opens; a demo",
+  "   with the current version, even one changed by hand, is kept; exiting demo and Clear",
+  "   all remove the version too. The real ledger must stay byte-for-byte untouched.",
   "7. EXPORT / IMPORT. Export is a versioned JSON of the ledger only, and must carry each buy's",
   "   entry lock (btcQty, costUsd, impliedBtcPrice) AND lockSource AND lockFrom so a",
   "   re-import reproduces identical fixed figures — verify this round-trip live, numbers",
@@ -836,6 +841,10 @@ var REVIEW_PROMPT = [
   "   amounts and percentages alike). At a 390px phone width, live in the browser: no",
   "   horizontal scrolling, no overlapping fields (especially the date input), every",
   "   button/input at least 44px tall, transaction totals fully visible, and text readable.",
+  "   A \"·\" separator never ends a line anywhere on the page: where a line wraps at one,",
+  "   the \"·\" starts the next line. \"per BTC\" and \"Frankfurter (ECB)\" are never split.",
+  "   Check both at 320px and 390px in the summary, Holdings details, Accounts, History,",
+  "   the form and the footer, with long notes and seven-figure amounts.",
   "   Measure, don't eyeball: report scrollWidth, the height of the smallest button/input,",
   "   and the date/note bounding boxes. Repeat at 320px, 768px and 1280px. The new",
   "   non-trading-day chip, the Edit ₿ box, the Clear-all box, the Holdings table and an open",
@@ -845,7 +854,9 @@ var REVIEW_PROMPT = [
   "   purchase, worth, profit, average entry, realized, and at its foot the market strip:",
   "   BTC/USD live and USD/CAD daily); + Add trade; Holdings (a distribution bar, one table",
   "   row per asset with worth and profit in USD, a total row, the selected",
-  "   asset's details in its own currency, and closed positions with their realized",
+  "   asset's details in its own currency (the average entry with \"per BTC\", and the",
+  "   worth with its other-currency value, on small grey lines under them), and closed",
+  "   positions with their realized",
   "   result); Accounts (one row per account that holds something, largest worth first,",
   "   with its assets, BTC held, worth with its share of the total and a bar, and profit,",
   "   and under it a small line with the account's average entry and realized result; then",
@@ -1169,7 +1180,8 @@ var LS = {
   real: "btcHoldingsStandalone.real.v1",
   demo: "btcHoldingsStandalone.demo.v1",
   mode: "btcHoldingsStandalone.mode.v1",
-  cache: "btcHoldingsStandalone.cache.v1"
+  cache: "btcHoldingsStandalone.cache.v1",
+  demoSeed: "btcHoldingsStandalone.demoSeed.v1" // version of the saved demo sample
 };
 
 function loadJson(key, fallback) {
@@ -1232,6 +1244,11 @@ var DEMO_TXS = [
   { id: 4, ticker: "BTC",  side: "buy",  shares: 0.01, price: 60000, tradedOn: "2026-11-18", note: "Demo — wallet", account: "Crypto" },
   { id: 5, ticker: "IBIT", side: "sell", shares: 50,   price: 32,    tradedOn: "2026-12-01", note: "Demo", account: "RRSP" }
 ];
+/* Raise this whenever DEMO_TXS changes: a demo saved with an older
+   sample (or before samples had a version) is replaced by the current
+   one when the page opens. Version 2: the wallet buy is in Crypto, not
+   Margin (round 8). */
+var DEMO_SEED_VERSION = 2;
 
 /* Registered accounts first, then taxable ones. "Crypto" is Bitcoin
    bought directly, on an exchange or in your own wallet (not a fund). */
@@ -1422,6 +1439,18 @@ var demoTxs = loadLedger(LS.demo); // null = demo never started (or was exited &
    ledger, as another tab does (storage handler), instead of opening an
    empty demo. */
 if (mode === "demo" && demoTxs == null) { mode = "real"; saveJson(LS.mode, "real"); }
+/* A demo saved with an older sample is replaced by the current one (the
+   demo is throwaway sample data, so changes made in it are not kept
+   across a sample update). Best effort: if storage refuses, the current
+   sample still shows and the next open tries again. */
+if (demoTxs != null && loadJson(LS.demoSeed, null) !== DEMO_SEED_VERSION) {
+  demoTxs = DEMO_TXS.map(function (t) { return Object.assign({}, t); });
+  try {
+    var demoSeedText = JSON.stringify(demoTxs);
+    localStorage.setItem(LS.demo, demoSeedText); lastSeenRaw[LS.demo] = demoSeedText;
+    localStorage.setItem(LS.demoSeed, JSON.stringify(DEMO_SEED_VERSION));
+  } catch (e) { /* storage full or blocked */ }
+}
 try { modeRawSeen = localStorage.getItem(LS.mode); } catch (e) { modeRawSeen = null; }
 var cache = loadCache();;
 
@@ -2549,7 +2578,7 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw) {
   var isBtc = ticker === "BTC";
   var head = "<div style=\"display:flex;align-items:baseline;justify-content:space-between;gap:8px\">" +
     "<p class=\"stat-label\" style=\"margin:0\">Preview</p>" +
-    "<p class=\"small dim\" style=\"margin:0\">" + esc(account || "Untagged") + " · " + (side === "buy" && !isBtc ? "BTC at trade-date prices" : "at current prices") + "</p></div>";
+    "<p class=\"small dim\" style=\"margin:0\">" + esc(account || "Untagged") + " ·\u00a0" + (side === "buy" && !isBtc ? "BTC at trade-date prices" : "at current prices") + "</p></div>";
   var s = Number(sharesRaw), p = Number(priceRaw);
   if (!sharesRaw || !priceRaw || !isFinite(s) || s <= 0 || !isFinite(p) || p <= 0) {
     return head + "<p class=\"small dim\" style=\"margin:8px 0 0\">Enter " + (isBtc ? "an amount" : "shares") + " and a price to see the result.</p>";
@@ -2606,7 +2635,7 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw) {
     cells += stat("Realized P&L", "<span class=\"" + pnlCls(cents0(realized)) + "\">" + esc(signedMoney(realized, cur)) + "</span>");
     cells += stat("New avg cost", held1 > 1e-9 ? esc(money(b1.avgCost, cur)) : "Position closed");
   }
-  cells += stat("BTC held after · " + ticker, esc(btcFmt(bucketBtc)), true);
+  cells += stat("BTC held after ·\u00a0" + ticker, esc(btcFmt(bucketBtc)), true);
   cells += stat("Total BTC held", esc(btcFmt(after.totals.btcEquivalent)), true);
   return head + "<div class=\"grid2\" style=\"margin-top:10px;gap:12px\">" + cells + "</div>" +
     (lockNote ? "<p class=\"" + (lockWarn ? "error" : "small dim") + "\" id=\"fLockNote\"" + (lockWarn ? " role=\"alert\"" : "") + " style=\"margin:10px 0 0;font-size:13px\">" +
@@ -2662,7 +2691,7 @@ function renderMarket() {
   $("fxRate").textContent = fxQ && fxQ.price != null ? fxQ.price.toFixed(4) : "—";
   $("fxStale").innerHTML = fxQ && (isFxStale(fxQ) || feedState.failed.USDCAD) ? staleBadge("stale rate") : "";
   $("fxAsOf").textContent = "Rate of " + fxRateDateLabel(fxQ ? fxQ.asOf : null) +
-    " · checked " + checkedTime(fxQ ? fxQ.fetchedAt : null);
+    " ·\u00a0checked " + checkedTime(fxQ ? fxQ.fetchedAt : null);
   var err = $("feedError");
   if (feedState.lastError) { err.style.display = "block"; err.textContent = feedState.lastError; }
   else err.style.display = "none";
@@ -2705,7 +2734,7 @@ function renderHero(data, hasTx) {
     diff = "<span class=\"" + pnlCls(Math.round(t.btcBasisPnlPct * 100) / 100) + "\">" + esc(signedBtc(t.btcValueLive - t.btcEquivalent)) +
       " (" + esc(pctFmt(t.btcBasisPnlPct)) + ")</span> <span class=\"dim\">since purchase</span>";
   } else {
-    diff = "<span class=\"dim\">Since purchase</span> " + (hasTx && anyHeld && t.btcEquivalent == null ? "<span class=\"dim\">— &middot; Not yet available</span>" : "—");
+    diff = "<span class=\"dim\">Since purchase</span> " + (hasTx && anyHeld && t.btcEquivalent == null ? "<span class=\"dim\">— &middot;&nbsp;Not yet available</span>" : "—");
   }
   var note = "";
   if (hasTx && anyHeld && t.btcValueLive != null) {
@@ -2722,14 +2751,14 @@ function renderHero(data, hasTx) {
   var profit = (!hasTx || !anyHeld || t.unrealizedPnlUsd == null) ? "—"
     : "<span class=\"" + pnlCls(cents0(t.unrealizedPnlUsd)) + "\">" + esc(signedMoney(t.unrealizedPnlUsd, "USD")) + "</span>";
   var entry = t.avgBtcEntryPriceUsd != null ? esc(money(t.avgBtcEntryPriceUsd, "USD"))
-    : (hasTx && anyHeld && t.btcEquivalent == null ? "<span style=\"font-size:13px\">— &middot; Not yet available</span>" : "—");
+    : (hasTx && anyHeld && t.btcEquivalent == null ? "<span style=\"font-size:13px\">— &middot;&nbsp;Not yet available</span>" : "—");
   var realized = (hasTx && t.realizedPnlUsd != null && cents0(t.realizedPnlUsd) !== 0)
     ? "<span class=\"" + pnlCls(cents0(t.realizedPnlUsd)) + "\">" + esc(signedMoney(t.realizedPnlUsd, "USD")) + "</span>" : "—";
   $("heroWorth").innerHTML = "<div class=\"sum-grid\">" +
-    stat("Worth &middot; USD", esc(money(hasTx ? t.valueUsd : null, "USD")), hasTx ? "<span class=\"dim\">" + esc(money(t.valueCad, "CAD")) + "</span>" : "") +
-    stat("Profit &middot; USD", profit, hasTx && anyHeld && t.unrealizedPnlUsd != null ? pnlHtml(t.unrealizedPnlPct) : "") +
+    stat("Worth &middot;&nbsp;USD", esc(money(hasTx ? t.valueUsd : null, "USD")), hasTx ? "<span class=\"dim\">" + esc(money(t.valueCad, "CAD")) + "</span>" : "") +
+    stat("Profit &middot;&nbsp;USD", profit, hasTx && anyHeld && t.unrealizedPnlUsd != null ? pnlHtml(t.unrealizedPnlPct) : "") +
     stat("Avg entry", entry, t.avgBtcEntryPriceUsd != null ? "<span class=\"dim\">per BTC</span>" : "") +
-    stat("Realized &middot; USD", realized, "") +
+    stat("Realized &middot;&nbsp;USD", realized, "") +
     "</div>";
 }
 
@@ -2756,7 +2785,10 @@ function holdAccounts(data, txs, ticker, open) {
 }
 function holdingDetail(p, data) {
   var cur = p.currency, isBtc = p.ticker === "BTC";
-  function item(label, valueHtml) { return "<div><dt>" + label + "</dt><dd>" + valueHtml + "</dd></div>"; }
+  // An optional small grey line under the value (as in the summary).
+  function item(label, valueHtml, subHtml) {
+    return "<div><dt>" + label + "</dt><dd>" + valueHtml + (subHtml ? "<span class=\"dd-sub\">" + subHtml + "</span>" : "") + "</dd></div>";
+  }
   var other = cur === "USD" ? money(p.marketValueCad, "CAD") : money(p.marketValueUsd, "USD");
   var h = "<div class=\"detail\" id=\"holdDetail\" role=\"region\" aria-label=\"" + p.ticker + " details\">" +
     "<div style=\"display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px\"><p class=\"mono\" style=\"margin:0;font-size:15px;font-weight:700\">" + p.ticker + "</p>" +
@@ -2768,16 +2800,18 @@ function holdingDetail(p, data) {
   });
   if (parts.length >= 2) {
     h += "<p class=\"small\" style=\"margin:8px 0 0\"><span class=\"dim\">By account:</span> " + parts.map(function (x) {
-      return esc((x.a || "Untagged") + " " + amountFmt(x.q.shares, isBtc)) + " &middot; <span class=\"mono\" style=\"color:var(--accent)\">" + esc(btcFmt(x.q.btcEquivalent)) + "</span>";
+      return esc((x.a || "Untagged") + " " + amountFmt(x.q.shares, isBtc)) + " &middot;&nbsp;<span class=\"mono\" style=\"color:var(--accent)\">" + esc(btcFmt(x.q.btcEquivalent)) + "</span>";
     }).join("; ") + "</p>";
   }
   h += "<dl>" +
-    item(isBtc ? "Amount &middot; avg price" : "Shares &middot; avg cost", esc(amountFmt(p.shares, isBtc)) + " &middot; " + esc(money(p.avgCost, cur))) +
-    item("Price now &middot; live", esc(money(p.currentPrice, cur)) + (isBtc ? btcViaHtml() : " " + pnlHtml(p.priceChangePercent)) + (quoteStale(p.ticker) ? staleBadge("stale") : "")) +
-    item("Avg entry", p.avgBtcEntryPriceUsd != null ? esc(money(p.avgBtcEntryPriceUsd, "USD") + " per BTC") : (p.btcEquivalent == null ? "— &middot; Not yet available" : "—")) +
-    item("&#8383; P&amp;L", p.btcBasisPnlPct != null ? pnlHtml(p.btcBasisPnlPct) : (p.btcEquivalent == null ? "<span class=\"dim\">— &middot; Not yet available</span>" : "<span class=\"dim\">—</span>")) +
-    (isBtc ? "" : item("Worth in &#8383; now &middot; live, not held", esc(btcFmt(p.btcValueLive)))) +
-    item("Worth", esc(money(p.marketValueNative, cur)) + " <span class=\"dim\">&middot; " + esc(other) + "</span>") +
+    item(isBtc ? "Amount &middot;&nbsp;avg price" : "Shares &middot;&nbsp;avg cost", esc(amountFmt(p.shares, isBtc)) + " &middot;&nbsp;" + esc(money(p.avgCost, cur))) +
+    item("Price now &middot;&nbsp;live", esc(money(p.currentPrice, cur)) + (isBtc ? btcViaHtml() : " " + pnlHtml(p.priceChangePercent)) + (quoteStale(p.ticker) ? staleBadge("stale") : "")) +
+    (p.avgBtcEntryPriceUsd != null ? item("Avg entry", esc(money(p.avgBtcEntryPriceUsd, "USD")), "per BTC")
+      : item("Avg entry", "—", p.btcEquivalent == null ? "Not yet available" : "")) +
+    (p.btcBasisPnlPct != null ? item("&#8383; P&amp;L", pnlHtml(p.btcBasisPnlPct))
+      : item("&#8383; P&amp;L", "<span class=\"dim\">—</span>", p.btcEquivalent == null ? "Not yet available" : "")) +
+    (isBtc ? "" : item("Worth in &#8383; now &middot;&nbsp;live, not held", esc(btcFmt(p.btcValueLive)))) +
+    item("Worth", esc(money(p.marketValueNative, cur)), p.marketValueNative != null ? esc(other) : "") +
     item("Profit", p.unrealizedPnlNative == null ? "—" : "<span class=\"" + pnlCls(cents0(p.unrealizedPnlNative)) + "\">" + esc(signedMoney(p.unrealizedPnlNative, cur)) + "</span> " + pnlHtml(p.unrealizedPnlPct)) +
     item("Realized", cents0(p.realizedPnlNative) !== 0 ? "<span class=\"" + pnlCls(cents0(p.realizedPnlNative)) + "\">" + esc(signedMoney(p.realizedPnlNative, cur)) + "</span>" : "—") +
     "</dl></div>";
@@ -2821,7 +2855,7 @@ function renderHoldings(data, txs) {
     // position's final record — it stays visible here.
     h += "<ul class=\"closed\" aria-label=\"Closed positions\">" + closed.map(function (p) {
       var r = cents0(p.realizedPnlNative);
-      return "<li><span class=\"mono\"><strong>" + p.ticker + "</strong> <span class=\"small dim\">" + esc(holdAccounts(data, txs, p.ticker, false)) + " &middot; Closed</span></span>" +
+      return "<li><span class=\"mono\"><strong>" + p.ticker + "</strong> <span class=\"small dim\">" + esc(holdAccounts(data, txs, p.ticker, false)) + " &middot;&nbsp;Closed</span></span>" +
         "<span class=\"mono\"><span class=\"small dim\">Realized</span> " + (r !== 0 ? "<span class=\"" + pnlCls(r) + "\">" + esc(signedMoney(p.realizedPnlNative, p.currency)) + "</span>" : "—") + "</span></li>";
     }).join("") + "</ul>";
   }
@@ -2900,9 +2934,9 @@ function renderForm(hasTx) {
   var cur = formState.ticker === "FBTC" ? "CAD" : "USD";
   var isBtc = formState.ticker === "BTC";
   var h = "<form class=\"card\" id=\"txForm\"><h2 class=\"display\" style=\"font-size:16px;margin:0\">Add</h2>";
-  h += "<p class=\"stat-label\" style=\"margin-top:16px\">1 &middot; Asset and account</p><div class=\"seg seg3\" role=\"group\" aria-label=\"Ticker\" style=\"margin-top:6px\">";
+  h += "<p class=\"stat-label\" style=\"margin-top:16px\">1 &middot;&nbsp;Asset and account</p><div class=\"seg seg3\" role=\"group\" aria-label=\"Ticker\" style=\"margin-top:6px\">";
   ["IBIT", "FBTC", "BTC"].forEach(function (t) {
-    h += "<button type=\"button\" data-ticker=\"" + t + "\" aria-pressed=\"" + (formState.ticker === t) + "\">" + t + " · " + (t === "FBTC" ? "CAD" : "USD") + "</button>";
+    h += "<button type=\"button\" data-ticker=\"" + t + "\" aria-pressed=\"" + (formState.ticker === t) + "\">" + t + " ·\u00a0" + (t === "FBTC" ? "CAD" : "USD") + "</button>";
   });
   h += "</div>";
   h += "<p class=\"small dim\" style=\"margin:12px 0 0\">Account</p><div class=\"seg seg3\" role=\"group\" aria-label=\"Account\" style=\"margin-top:6px\">";
@@ -2910,12 +2944,12 @@ function renderForm(hasTx) {
     h += "<button type=\"button\" data-account=\"" + (a || "") + "\" aria-pressed=\"" + (formState.account === a) + "\">" + (a || "Untagged") + "</button>";
   });
   h += "</div>";
-  h += "<p class=\"stat-label\" style=\"margin-top:16px\">2 &middot; Side</p><div class=\"seg\" role=\"group\" aria-label=\"Buy or sell\" style=\"margin-top:6px\">";
+  h += "<p class=\"stat-label\" style=\"margin-top:16px\">2 &middot;&nbsp;Side</p><div class=\"seg\" role=\"group\" aria-label=\"Buy or sell\" style=\"margin-top:6px\">";
   ["buy", "sell"].forEach(function (s) {
     h += "<button type=\"button\" data-side=\"" + s + "\" aria-pressed=\"" + (formState.side === s) + "\" style=\"text-transform:capitalize\">" + s + "</button>";
   });
   h += "</div>";
-  h += "<p class=\"stat-label\" style=\"margin-top:16px\">3 &middot; Trade</p><div class=\"grid2\" style=\"margin-top:6px\">" +
+  h += "<p class=\"stat-label\" style=\"margin-top:16px\">3 &middot;&nbsp;Trade</p><div class=\"grid2\" style=\"margin-top:6px\">" +
     "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Amount (BTC)" : "Shares") + "</span><input id=\"fShares\" inputmode=\"decimal\" placeholder=\"" + (isBtc ? "0.050000" : "0.0000") + "\" aria-label=\"" + (isBtc ? "Amount in Bitcoin" : "Shares") + "\" type=\"number\" min=\"0\" step=\"any\" required></label>" +
     "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Price per BTC (USD)" : "Price per share (" + cur + ")") + "</span><input id=\"fPrice\" inputmode=\"decimal\" placeholder=\"0.00\" aria-label=\"" + (isBtc ? "Price per Bitcoin in USD" : "Price per share in " + cur) + "\" type=\"number\" min=\"0\" step=\"any\" required></label></div>";
   h += "<div class=\"stack1\" style=\"margin-top:12px\">" +
@@ -3059,9 +3093,9 @@ function manualEditHtml(tx, me) {
     var s = me.summary;
     return box + "<p class=\"small\" style=\"margin:0\">Set this buy's BTC to " + esc(btcFmt(me.btc)) + "? It will be marked Manual and not re-locked from prices:</p>" +
       "<p class=\"mono\" style=\"font-size:12px;margin:4px 0 0\">This buy " + esc(btcFmt(s.btcBefore)) + " &rarr; " + esc(btcFmt(s.btcAfter)) +
-      " &middot; Entry " + esc(money(s.entryBefore, "USD")) + " &rarr; " + esc(money(s.entryAfter, "USD")) + " per BTC" +
-      " &middot; Total BTC held (all accounts) " + esc(btcFmt(s.totalBefore)) + " &rarr; " + esc(btcFmt(s.totalAfter)) +
-      " &middot; Avg entry (all accounts) " + esc(money(s.avgBefore, "USD")) + " &rarr; " + esc(money(s.avgAfter, "USD")) + "</p>" +
+      " &middot;&nbsp;Entry " + esc(money(s.entryBefore, "USD")) + " &rarr; " + esc(money(s.entryAfter, "USD")) + " per BTC" +
+      " &middot;&nbsp;Total BTC held (all accounts) " + esc(btcFmt(s.totalBefore)) + " &rarr; " + esc(btcFmt(s.totalAfter)) +
+      " &middot;&nbsp;Avg entry (all accounts) " + esc(money(s.avgBefore, "USD")) + " &rarr; " + esc(money(s.avgAfter, "USD")) + "</p>" +
       "<div style=\"display:flex;gap:8px;margin-top:8px\">" +
       "<button type=\"button\" class=\"btn-accent\" data-me-apply=\"" + tx.id + "\">Apply</button>" +
       "<button type=\"button\" class=\"btn-ghost\" data-me-cancel=\"1\">Cancel</button></div></div>";
@@ -3171,26 +3205,28 @@ function renderTxs(data) {
     var cur = tx.ticker === "FBTC" ? "CAD" : "USD";
     var isBtc = tx.ticker === "BTC";
     var f = data.fixedById[tx.id] || { btcQty: null, btcPriceOnDate: null };
-    var line = tx.ticker + " · " + amountFmt(tx.shares, isBtc) + " @ " + money(tx.price, cur);
+    var amtTxt = amountFmt(tx.shares, isBtc), priceTxt = money(tx.price, cur);
+    var line = tx.ticker + " · " + amtTxt + " @ " + priceTxt;
+    var lineShown = tx.ticker + " ·\u00a0" + amtTxt + " @\u00a0" + priceTxt;
     var open = rowMenuOpen(tx.id);
     var meOpen = !!(formState.manualEdit && formState.manualEdit.id === tx.id && formState.manualEdit.mode === mode);
     var ptOpen = !!(formState.pendingTag && formState.pendingTag.id === tx.id && formState.pendingTag.mode === mode);
     var what = tx.side + " " + line + " on " + tx.tradedOn;
     h += "<li><div class=\"tx-main\">" +
       "<span class=\"pill-side\" style=\"color:var(--text);border-color:var(--dim)\">" + tx.side + "</span>" +
-      "<div style=\"flex:1;min-width:0\"><p class=\"mono tx-line\" style=\"margin:0;font-size:14px;overflow-wrap:anywhere\">" + esc(line.replace(" @ ", " @\u00a0")) + "</p>" +
-      "<p class=\"small dim\" style=\"margin:2px 0 0;overflow-wrap:anywhere\">" + esc(shortDate(tx.tradedOn)) + " &middot; " + esc(accountOf(tx) || "Untagged") +
-      (tx.note ? " &middot; " + esc(tx.note) : "") + " &middot; " + esc(money(tx.shares * tx.price, cur)) + "</p></div>" +
+      "<div style=\"flex:1;min-width:0\"><p class=\"mono tx-line\" style=\"margin:0;font-size:14px;overflow-wrap:anywhere\">" + esc(lineShown) + "</p>" +
+      "<p class=\"small dim\" style=\"margin:2px 0 0;overflow-wrap:anywhere\">" + esc(shortDate(tx.tradedOn)) + " &middot;&nbsp;" + esc(accountOf(tx) || "Untagged") +
+      (tx.note ? " &middot;&nbsp;" + esc(tx.note) : "") + " &middot;&nbsp;" + esc(money(tx.shares * tx.price, cur)) + "</p></div>" +
       "<button type=\"button\" class=\"tx-menu-btn\" data-menu=\"" + tx.id + "\" aria-expanded=\"" + open + "\"" + (open ? " aria-controls=\"txm-" + tx.id + "\"" : "") +
       " aria-label=\"More actions for " + esc(what) + "\">" + DOTS_SVG + "</button></div>";
     // Status stays on the row itself, never hidden in the menu.
     var chips = "";
     if (tx.side === "buy" && !isBtc && f.btcQty != null && f.btcPriceOnDate != null) {
-      chips += "<span class=\"chip-held\" title=\"" + esc(LOCK_TITLES[tx.lockSource] || "Locked when entered (earlier version)") + "\">&#9670; Held " + esc(btcFmt(f.btcQty)) + " &middot; Entry " + esc(money(f.btcPriceOnDate, "USD")) + (tx.lockSource === "manual" ? " &middot; Manual" : "") + "</span>";
+      chips += "<span class=\"chip-held\" title=\"" + esc(LOCK_TITLES[tx.lockSource] || "Locked when entered (earlier version)") + "\">&#9670; Held " + esc(btcFmt(f.btcQty)) + " &middot;&nbsp;Entry " + esc(money(f.btcPriceOnDate, "USD")) + (tx.lockSource === "manual" ? " &middot;&nbsp;Manual" : "") + "</span>";
       if (tx.lockSource === "prevClose" && tx.lockFrom) chips += "<span class=\"tag\" title=\"" + esc(LOCK_TITLES.prevClose) + "\">" + esc(nonTradingText(tx.lockFrom)) + "</span>";
     }
     if (tx.side === "buy" && !isBtc && f.btcQty == null) chips += "<span class=\"tag tag-warn\">" + esc(lockStatusText(tx)) + "</span>";
-    if (tx.side === "buy" && isBtc) chips += "<span class=\"chip-held\">&#9670; Held " + esc(btcFmt(tx.shares)) + " &middot; Entry " + esc(money(tx.price, "USD")) + "</span>";
+    if (tx.side === "buy" && isBtc) chips += "<span class=\"chip-held\">&#9670; Held " + esc(btcFmt(tx.shares)) + " &middot;&nbsp;Entry " + esc(money(tx.price, "USD")) + "</span>";
     if (chips) h += "<p class=\"tx-chips\">" + chips + "</p>";
     var pcInfo = tx.side === "buy" && !isBtc && f.btcQty == null && lockStatus[mode + "|" + tx.id] === "priceCheck" ? lockCheck[mode + "|" + tx.id] : null;
     if (pcInfo) h += "<p class=\"small\" data-price-check=\"" + tx.id + "\" style=\"margin:4px 0 0;padding-left:50px;color:var(--warn);overflow-wrap:anywhere\">" + esc(priceCheckText(tx.ticker, tx.price, pcInfo)) + "</p>";
@@ -3212,7 +3248,7 @@ function renderTxs(data) {
         var pt = formState.pendingTag;
         h += "<div class=\"tx-box\">" +
           "<p class=\"small\" style=\"margin:0\">Move to " + esc(pt.account || "Untagged") + "? This re-attributes which buys fund each sell, so the figures for all accounts can move:</p>" +
-          "<p class=\"mono\" style=\"font-size:12px;margin:4px 0 0\">Avg entry " + esc(money(pt.avgEntryBefore, "USD")) + " &rarr; " + esc(money(pt.avgEntryAfter, "USD")) + " per BTC &middot; BTC held " + esc(btcFmt(pt.btcHeldBefore)) + " &rarr; " + esc(btcFmt(pt.btcHeldAfter)) + " &middot; Realized " + esc(signedMoney(pt.realizedPnlBefore, "USD")) + " &rarr; " + esc(signedMoney(pt.realizedPnlAfter, "USD")) + "</p>" +
+          "<p class=\"mono\" style=\"font-size:12px;margin:4px 0 0\">Avg entry " + esc(money(pt.avgEntryBefore, "USD")) + " &rarr; " + esc(money(pt.avgEntryAfter, "USD")) + " per BTC &middot;&nbsp;BTC held " + esc(btcFmt(pt.btcHeldBefore)) + " &rarr; " + esc(btcFmt(pt.btcHeldAfter)) + " &middot;&nbsp;Realized " + esc(signedMoney(pt.realizedPnlBefore, "USD")) + " &rarr; " + esc(signedMoney(pt.realizedPnlAfter, "USD")) + "</p>" +
           "<div class=\"row-actions\" style=\"margin-top:8px\">" +
           "<button type=\"button\" class=\"btn-accent\" data-tag-apply=\"" + tx.id + "\" aria-label=\"Move " + tx.ticker + " transaction to " + esc(pt.account || "Untagged") + "\">Move</button>" +
           "<button type=\"button\" class=\"btn-ghost\" data-tag-cancel=\"1\">Cancel</button>" +
@@ -3569,7 +3605,10 @@ $("clearDoBtn").addEventListener("click", function () {
 /* ---------------- demo mode ---------------- */
 $("enterDemoBtn").addEventListener("click", function () {
   if (mode === "demo") { exitDemo(); return; }
-  if (demoTxs == null) { demoTxs = DEMO_TXS.map(function (t) { return Object.assign({}, t); }); saveJson(LS.demo, demoTxs, true); }
+  if (demoTxs == null) {
+    demoTxs = DEMO_TXS.map(function (t) { return Object.assign({}, t); });
+    if (saveJson(LS.demo, demoTxs, true)) { try { localStorage.setItem(LS.demoSeed, JSON.stringify(DEMO_SEED_VERSION)); } catch (e) {} }
+  }
   if (demoTxs == null) demoTxs = DEMO_TXS.map(function (t) { return Object.assign({}, t); }); // never enter demo without its seed
   mode = "demo";
   saveJson(LS.mode, "demo");
@@ -3584,7 +3623,7 @@ $("exitDemoBtn").addEventListener("click", function () { exitDemo(); });
 function exitDemo() {
   // Exit wipes the sample data completely; the real ledger is untouched.
   demoTxs = null;
-  try { localStorage.removeItem(LS.demo); lastSeenRaw[LS.demo] = null; } catch (e) {}
+  try { localStorage.removeItem(LS.demo); lastSeenRaw[LS.demo] = null; localStorage.removeItem(LS.demoSeed); } catch (e) {}
   mode = "real";
   saveJson(LS.mode, "real");
   clearPendingImport();

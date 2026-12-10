@@ -562,6 +562,15 @@ function normalizeLock(r) {
   if (r.lockSource === "manual") r.impliedBtcPrice = r.costUsd / r.btcQty;
   return tidied ? "tidied" : false;
 }
+/* A new id is one above the highest; past ID_MAX (far beyond any real
+   ledger, and well inside the range where every whole number is
+   exact), the lowest free whole number. Set here, above the first
+   load of the ledger. */
+var ID_MAX = 1e9;
+function freeIdAfter(top, used) {
+  do { top = top + 1 <= ID_MAX ? top + 1 : 1; } while (used[top]);
+  return top;
+}
 function isValidTxRow(r) {
   if (!r || typeof r !== "object" || Array.isArray(r)) return false;
   if (typeof r.id !== "number" || !isFinite(r.id)) return false;
@@ -586,7 +595,6 @@ function loadLedger(key) {
     noteIssue("A saved ledger couldn't be read, so it was set aside.");
     return [];
   }
-  if (v == null) return null;
   if (!Array.isArray(v)) {
     keepDamaged(key, raw);
     noteIssue("A saved ledger wasn't a list of trades, so it was set aside.");
@@ -595,11 +603,13 @@ function loadLedger(key) {
   var good = v.filter(isValidTxRow);
   var repaired = 0, tidied = 0, renumbered = 0, future = 0;
   good.forEach(function (r) { var res = normalizeLock(r); if (res === "repaired") repaired++; else if (res === "tidied") tidied++; });
-  // Two rows sharing an id would be deleted, retagged and edited
-  // together: later duplicates get fresh ids (nothing is dropped).
-  var seen = {}, maxId = 0;
-  good.forEach(function (r) { if (r.id > maxId) maxId = r.id; });
-  good.forEach(function (r) { if (seen[r.id]) { r.id = ++maxId; renumbered++; } seen[r.id] = true; });
+  // Two rows sharing an id would be deleted, moved and edited together,
+  // and past ID_MAX an id can stop being exact: those rows get fresh ids
+  // (nothing is dropped), in id order, so trades on one day keep their order.
+  var keep = {}, top = 0, redo = [];
+  good.forEach(function (r) { if (Math.abs(r.id) <= ID_MAX && !keep[r.id]) { keep[r.id] = r; if (r.id > top) top = r.id; } else redo.push(r); });
+  redo.sort(function (a, b) { return a.id - b.id; });
+  redo.forEach(function (r) { r.id = top = freeIdAfter(top, keep); keep[top] = r; renumbered++; });
   // A trade dated after today in New York is kept (a wrong computer
   // clock must never drop real trades) but named in the banner.
   var nyNow = nyToday();
@@ -614,7 +624,7 @@ function loadLedger(key) {
     noteIssue(tidied + " saved trade" + (tidied === 1 ? " had" : "s had") + " lock details that didn't fit (lock figures on a sell, an unknown lock label, or a previous-close lock without its date); they were tidied and no BTC amount changed.");
   }
   if (renumbered) {
-    noteIssue(renumbered + " saved trade" + (renumbered === 1 ? " shared its id" : "s shared their ids") + " with another trade; " + (renumbered === 1 ? "it was" : "they were") + " given a new id so each can be edited or deleted on its own.");
+    noteIssue(renumbered + " saved trade" + (renumbered === 1 ? " had an id" : "s had ids") + " that another trade also had, or too large to use; " + (renumbered === 1 ? "it was" : "they were") + " given a new id so each can be edited or deleted on its own.");
   }
   if (future) {
     noteIssue(future + " saved trade" + (future === 1 ? " is" : "s are") + " dated after today (" + nyNow + " in New York). " + (future === 1 ? "It was" : "They were") + " kept — check the date, or this computer's clock.");
@@ -681,9 +691,9 @@ function persistActive() {
 }
 function persistCache() { saveJson(LS.cache, cache); }
 function nextId(txs) {
-  var m = 0;
-  for (var i = 0; i < txs.length; i++) if (txs[i].id > m) m = txs[i].id;
-  return m + 1;
+  var used = {}, top = 0;
+  txs.forEach(function (t) { used[t.id] = true; if (t.id > top) top = t.id; });
+  return freeIdAfter(Math.min(top, ID_MAX), used);
 }
 
 /* ---------------- formatting ---------------- */
@@ -815,23 +825,22 @@ function ecbClosed(iso) {
   var md = iso.slice(5), gf = goodFridayIso(Number(iso.slice(0, 4)));
   return md === "01-01" || md === "05-01" || md === "12-25" || md === "12-26" || iso === gf || iso === isoShift(gf, 3);
 }
-/* The rate is stale when checks stop landing, or its date is more than
-   3 days back (a weekend's worth; the ECB's closing days on weekdays
-   don't count, so Easter's Thursday rate is current on Easter Monday)
-   or after today in UTC (this computer's clock is behind). */
+/* The rate is stale when checks stop landing, or its date is missing,
+   unreadable, more than 3 days back (a weekend's worth; the ECB's
+   closing days on weekdays don't count, so Easter's Thursday rate is
+   current on Easter Monday) or after today in UTC (this computer's
+   clock is behind). */
 function isFxStale(q) {
   if (!q) return false;
   var fetched = new Date(q.fetchedAt).getTime();
   if (!isNaN(fetched) && (Date.now() - fetched > STALE_MS || aheadOfClock(fetched))) return true;
-  if (q.asOf) {
-    var rateDay = q.asOf.slice(0, 10), today = new Date().toISOString().slice(0, 10);
-    var days = (Date.parse(today + "T00:00:00Z") - Date.parse(rateDay + "T00:00:00Z")) / 86400000;
-    if (days > 3) {
-      for (var d = isoShift(rateDay, 1); d < today && days > 3; d = isoShift(d, 1)) if (!isWeekend(d) && ecbClosed(d)) days--;
-    }
-    if (isFinite(days) && (days > 3 || days < 0)) return true;
+  var rateDay = typeof q.asOf === "string" ? q.asOf.slice(0, 10) : "", today = new Date().toISOString().slice(0, 10);
+  if (!isRealDate(rateDay)) return true;
+  var days = (Date.parse(today + "T00:00:00Z") - Date.parse(rateDay + "T00:00:00Z")) / 86400000;
+  if (days > 3) {
+    for (var d = isoShift(rateDay, 1); d < today && days > 3; d = isoShift(d, 1)) if (!isWeekend(d) && ecbClosed(d)) days--;
   }
-  return false;
+  return days > 3 || days < 0;
 }
 
 /* ---------------- feeds ---------------- */
@@ -968,12 +977,15 @@ function fetchBtcCoinGecko() {
       };
     });
 }
-/* Coinbase sends numbers as text ("97123.45") and times with microseconds,
-   which not every browser's date parser takes: trimmed to milliseconds. */
-function cbNumber(x) {
+/* A feed's number: a number, or text of plain digits (Coinbase and
+   Bitstamp send prices as text, "97123.45"). Anything else, true
+   included, is NaN. */
+function feedNumber(x) {
   if (typeof x === "number") return x;
   return typeof x === "string" && /^\d+(\.\d+)?$/.test(x) ? Number(x) : NaN;
 }
+/* Coinbase sends times with microseconds, which not every browser's
+   date parser takes: trimmed to milliseconds. */
 function cbTime(x) {
   if (typeof x !== "string") return null;
   var t = Date.parse(x.replace(/(\.\d{3})\d+/, "$1"));
@@ -983,11 +995,11 @@ function fetchBtcCoinbase() {
   var base = "https://api.exchange.coinbase.com/products/BTC-USD/";
   var stats = fetchJson(base + "stats", 15000).catch(function () { return null; });
   return fetchJson(base + "ticker", 15000).then(function (t) {
-    var price = cbNumber(t && t.price);
+    var price = feedNumber(t && t.price);
     if (!(price > 0) || !isFinite(price)) throw new Error("no BTC quote");
     var asOf = cbTime(t.time);
     return stats.then(function (st) {
-      var open = cbNumber(st && st.open);
+      var open = feedNumber(st && st.open);
       return { price: price, change: open > 0 && isFinite(open) ? (price / open - 1) * 100 : null, asOf: asOf, source: "Coinbase" };
     });
   });
@@ -1009,7 +1021,7 @@ function fetchFxLive() {
   return fetchJson("https://api.frankfurter.dev/v1/latest?base=USD&symbols=CAD", 15000)
     .then(function (d) {
       var rate = d && d.rates && d.rates.CAD;
-      if (typeof rate !== "number" || !d.date) throw new Error("no FX rate");
+      if (typeof rate !== "number" || typeof d.date !== "string" || !isRealDate(d.date)) throw new Error("no FX rate");
       storeQuote("USDCAD", rate, "CAD", null, d.date + "T00:00:00Z");
     });
 }
@@ -1122,9 +1134,11 @@ function computePositionMath(txs) {
         costUsdPool -= costUsdPool * frac;
       }
       shares -= sold;
+      // Sold out: nothing of the older buys is left, including any whose
+      // BTC was unknown, so later buys start the holding afresh.
+      if (shares < 1e-9) { shares = 0; costBasis = 0; btcHeld = 0; costUsdPool = 0; btcKnown = true; }
     }
   }
-  if (Math.abs(shares) < 1e-9) { shares = 0; costBasis = 0; btcHeld = 0; costUsdPool = 0; }
   return {
     shares: shares, costBasisNative: costBasis, realizedPnlNative: realized,
     btcHeld: btcKnown ? btcHeld : null, costBasisUsdAtTrade: btcKnown ? costUsdPool : null
@@ -1274,8 +1288,8 @@ function fetchCnbcCloses(key, iso) {
     if (!Array.isArray(bars) || !bars.length) throw new Error("no bars");
     var out = {};
     bars.forEach(function (b) {
-      var t = String(b && b.tradeTime || ""), c = Number(b && b.close);
-      if (!(/^\d{8}/.test(t) && c > 0 && isFinite(c))) return;
+      var t = String(b && b.tradeTime || ""), c = feedNumber(b && b.close);
+      if (!(/^\d{8}(\d{6})?$/.test(t) && c > 0 && isFinite(c))) return;
       var d = t.slice(0, 4) + "-" + t.slice(4, 6) + "-" + t.slice(6, 8);
       // A bar dated on a weekend can't be a daily close; and two bars
       // for one date with different closes make the whole answer
@@ -1300,27 +1314,35 @@ function fetchYahooCloses(key, iso) {
       var ts = res && res.timestamp, q = res && res.indicators && res.indicators.quote && res.indicators.quote[0];
       if (!Array.isArray(ts) || !q || !Array.isArray(q.close)) throw new Error("no bars");
       var out = {};
-      ts.forEach(function (s, j) { var c = q.close[j], d = nyParts(s * 1000).date; if (typeof c === "number" && c > 0 && !isWeekend(d)) out[d] = c; });
+      ts.forEach(function (s, j) {
+        var c = q.close[j];
+        if (typeof s !== "number" || !isFinite(s) || typeof c !== "number" || !(c > 0) || !isFinite(c)) return;
+        var d = nyParts(s * 1000).date;
+        if (!isWeekend(d)) out[d] = c;
+      });
       if (!Object.keys(out).length) throw new Error("no bars");
       return out;
     }).catch(function () { return attempt(i + 1); });
   };
   return attempt(0);
 }
-/* Nearest price point to an instant, within 90 minutes. Candles give
-   two points each: the open at the candle's start, the close at its end. */
+/* Nearest price point to an instant, within 90 minutes; a point whose
+   time or price isn't a usable number is skipped. Candles give two
+   points each: the open at the candle's start, the close at its end. */
 function nearestPoint(points, ms) {
   var best = null;
   points.forEach(function (p) {
-    if (!(p[1] > 0) || !isFinite(p[1])) return;
-    if (!best || Math.abs(p[0] - ms) < Math.abs(best[0] - ms)) best = p;
+    if (!Array.isArray(p)) return;
+    var t = feedNumber(p[0]), v = feedNumber(p[1]);
+    if (!isFinite(t) || !(v > 0) || !isFinite(v)) return;
+    if (!best || Math.abs(t - ms) < Math.abs(best[0] - ms)) best = [t, v];
   });
   if (!best || Math.abs(best[0] - ms) > 90 * 60 * 1000) throw new Error("no BTC price near that time");
   return best;
 }
 function candlePoints(rows) {
   var pts = [];
-  rows.forEach(function (r) { pts.push([r[0] * 1000, Number(r[1])]); pts.push([(r[0] + 3600) * 1000, Number(r[2])]); });
+  rows.forEach(function (r) { var t = feedNumber(r[0]); pts.push([t * 1000, r[1]]); pts.push([(t + 3600) * 1000, r[2]]); });
   return pts;
 }
 function fetchBtcAt(ms) {
@@ -1333,7 +1355,7 @@ function fetchBtcAt(ms) {
     })
     .catch(function () {
       return fetchJson("https://www.bitstamp.net/api/v2/ohlc/btcusd/?step=3600&limit=3&start=" + (s - 3600), 15000)
-        .then(function (d) { var p = nearestPoint(candlePoints(((d && d.data && d.data.ohlc) || []).map(function (o) { return [Number(o.timestamp), o.open, o.close]; })), ms); return { price: p[1], at: p[0], source: "Bitstamp" }; });
+        .then(function (d) { var p = nearestPoint(candlePoints(((d && d.data && d.data.ohlc) || []).map(function (o) { return [o.timestamp, o.open, o.close]; })), ms); return { price: p[1], at: p[0], source: "Bitstamp" }; });
     });
 }
 function fetchFxOn(iso) {
@@ -2389,6 +2411,9 @@ function manualEditHtml(tx, me) {
     "<button type=\"button\" class=\"btn-ghost\" data-me-cancel=\"1\">Cancel</button></div></div>";
 }
 function findTx(id) { var row = null; activeTxs().forEach(function (t) { if (t.id === id) row = t; }); return row; }
+// What makes a trade the same trade: an id can be reused for another
+// (after an import or a delete in another tab).
+function tradeKey(t) { return [t.ticker, t.side, t.shares, t.price, t.tradedOn].join("|"); }
 function manualCostUsd(tx) {
   if (tx.costUsd != null) return Promise.resolve(tx.costUsd);
   if (tx.ticker === "IBIT") return Promise.resolve(tx.shares * tx.price);
@@ -2690,6 +2715,10 @@ function renderTxs(data) {
         render(); return;
       }
       var remaining = txs.filter(function (t) { return t.id !== id; });
+      if (remaining.length !== txs.length - 1) {
+        formState.deleteError = "That trade can't be told apart from another one, so nothing was deleted. Reload the page and try again.";
+        render(); return;
+      }
       try {
         assertSellsFunded(remaining.filter(function (t) { return t.ticker === target.ticker && accountOf(t) === accountOf(target); }), target.ticker);
       } catch (e) {
@@ -3019,22 +3048,22 @@ function backupDue(st) {
   return !st.rec || daysSince(st.rec.at) >= BACKUP_DUE_DAYS;
 }
 function armBackupNudge() { backupNudgeArmed = backupDue(); return backupNudgeArmed; }
+function countOf(k, one) { return k + " " + one + (k === 1 ? "" : "s"); }
 function renderBackup() {
   var line = $("backupLine"), nudge = $("backupNudge");
   if (mode === "demo") { line.style.display = "none"; nudge.style.display = "none"; return; }
   var st = backupState(), n = realTxs.length;
-  var count = function (k, one) { return k + " " + one + (k === 1 ? "" : "s"); };
   if (!st.rec && !n) line.style.display = "none";
   else {
     line.style.display = "block";
     line.className = st.changes ? "small" : "small dim";
     line.innerHTML = "Last backup: " + (st.rec ? esc(backupWhen(st.rec.at)) : "none yet") + " &middot;&nbsp;" +
-      (!st.rec ? count(n, "trade") + " not in a backup" : st.changes ? count(st.changes, "change") + " since" : "up to date");
+      (!st.rec ? countOf(n, "trade") + " not in a backup" : st.changes ? countOf(st.changes, "change") + " since" : "up to date");
   }
   var show = backupNudgeArmed && backupDue(st);
   nudge.style.display = show ? "flex" : "none";
   if (show) $("backupNudgeText").textContent = st.rec
-    ? count(st.changes, "change") + " since your last backup, " + daysSince(st.rec.at) + " days ago."
+    ? countOf(st.changes, "change") + " since your last backup, " + daysSince(st.rec.at) + " days ago."
     : "No backup yet: " + (n === 1 ? "your trade is" : "your " + n + " trades are") + " only in this browser.";
 }
 $("nudgeExportBtn").addEventListener("click", function () { $("exportBtn").click(); });
@@ -3161,10 +3190,14 @@ $("importFile").addEventListener("change", function () {
       catch (e) { warnings.push(e.message + (accountOf(fundGroups[k][0]) ? " (" + accountOf(fundGroups[k][0]) + ")" : "")); }
     });
     pendingImport = cleaned.map(function (t, idx) { return Object.assign({ id: idx + 1 }, t); });
+    // The trades this confirmation was shown for: if they change before
+    // the press (another tab, or a save here), the press only says so.
+    var tradesSig = function () { return realTxs.map(function (t) { return t.id + ":" + tradeKey(t); }).join(","); };
+    var shownFor = tradesSig(), armedAt = 0;
     var box = $("importConfirm");
     box.style.display = "block";
-    box.innerHTML = "<p style=\"margin:0;font-size:14px\">Import <strong>" + pendingImport.length + "</strong> trades from that file? " +
-      "This <strong>replaces</strong> your current " + realTxs.length + " trades. Export a backup first if you are not sure.</p>" +
+    box.innerHTML = "<p id=\"importWhat\" style=\"margin:0;font-size:14px\">Import <strong>" + pendingImport.length + "</strong> trade" + (pendingImport.length === 1 ? "" : "s") + " from that file? " +
+      "This <strong>replaces</strong> your current " + countOf(realTxs.length, "trade") + ". Export a backup first if you are not sure.</p>" +
       (warnings.length
         ? "<div class=\"error\" role=\"alert\" style=\"margin:10px 0 0;font-size:14px\"><p style=\"margin:0\">Check " + (warnings.length === 1 ? "this row" : "these rows") +
           " first. The form wouldn't accept " + (warnings.length === 1 ? "it" : "them") + ", but saved data can hold " + (warnings.length === 1 ? "it" : "them") +
@@ -3177,6 +3210,13 @@ $("importFile").addEventListener("change", function () {
       "<button type=\"button\" class=\"btn-ghost\" id=\"importCancelBtn\">Cancel</button></div>";
     $("importDoBtn").addEventListener("click", function () {
       if (mode === "demo" || !pendingImport) { clearPendingImport(); return; }
+      if (Date.now() - armedAt < CONFIRM_ARM_MS) return;
+      if (tradesSig() !== shownFor) {
+        shownFor = tradesSig(); armedAt = Date.now();
+        $("importWhat").innerHTML = "Your saved trades changed while this was open: you now have <strong>" + countOf(realTxs.length, "trade") +
+          "</strong>, and importing replaces all of them with the file's " + countOf(pendingImport.length, "trade") + ". Press the button again to import, or Cancel.";
+        return;
+      }
       realTxs = pendingImport;
       pendingImport = null;
       closeRowMenus();
@@ -3215,8 +3255,8 @@ $("importFile").addEventListener("change", function () {
    folder. Registered there, that worker is used for this folder in place of
    any worker registered for the whole site: another app at the site's root
    has one that answers from its cache first, which would freeze prices. This
-   folder's worker keeps one copy of the page for opening without signal and
-   never answers a price request. */
+   folder's worker keeps one copy of the page for opening without signal
+   (from the first visit on) and never answers a price request. */
 (function () {
   if (location.protocol !== "https:" && location.protocol !== "http:") return;
   try {
@@ -3225,7 +3265,13 @@ $("importFile").addEventListener("change", function () {
     document.head.appendChild(link);
   } catch (e) { /* no manifest: the page still works */ }
   try {
-    if (navigator.serviceWorker) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () {});
+    if (navigator.serviceWorker) navigator.serviceWorker.register("sw.js", { scope: "./" }).then(function () {
+      // The first visit loads before the worker exists, so it has kept no
+      // copy for opening without signal: once it is active, ask for one.
+      return navigator.serviceWorker.ready.then(function (reg) {
+        if (reg.scope === new URL("./", location.href).href && reg.active) reg.active.postMessage("keep-page");
+      });
+    }).catch(function () {});
   } catch (e) { /* no worker: the page still works */ }
 })();
 
@@ -3253,8 +3299,9 @@ setInterval(function () { refreshAll(); }, REFRESH_MS);
    storage at once, so this tab never saves an old copy over newer data
    or brings back a deleted trade. Typed form text is kept (unless the
    other tab switched demo on or off: then it is cleared, never saved
-   into the other ledger, and the form names what was dropped); a pending
-   delete / tag / Edit ₿ / import confirmation is dropped. */
+   into the other ledger, and the form names what was dropped); an open
+   delete / move / Edit ₿ closes if its trade changed, and an import
+   confirmation asks again if the trades changed. */
 window.addEventListener("storage", function (ev) {
   if (ev.storageArea !== localStorage) return;
   if (ev.key != null && ev.key.indexOf("btcHoldingsStandalone.") !== 0) return;
@@ -3271,15 +3318,18 @@ function applyStorageChange(key, newValue) {
     var c = loadCache(); if (c && c.quotes) cache = c;
   }
   if (!mine) { render(); return; }
-  var prevMode = mode;
+  var prevMode = mode, opened = {};
+  activeTxs().forEach(function (t) { opened[t.id] = tradeKey(t); });
   var m = loadJson(LS.mode, "real") === "demo" ? "demo" : "real";
   mode = m;
   realTxs = loadLedger(LS.real) || [];
   demoTxs = loadLedger(LS.demo);
   if (mode === "demo" && demoTxs == null) { mode = "real"; m = "real"; }
-  // Drop an open confirmation only when its trade is gone (each Apply
-  // re-checks the row anyway); a mode switch drops them all.
+  // Keep an open confirmation only while its id still names the same
+  // trade (another tab may have given the id to a different one); a
+  // mode switch drops them all.
   var modeChanged = m !== prevMode;
+  var gone = function (id) { var t = findTx(id); return !t || tradeKey(t) !== opened[id]; };
   if (modeChanged) {
     var dr = formState.draft;
     var dShares = dr ? String(dr.shares || "").trim() : "", dPrice = dr ? String(dr.price || "").trim() : "";
@@ -3290,10 +3340,10 @@ function applyStorageChange(key, newValue) {
          (dr.date ? ", " + dr.date : "") + ") was not saved." + (m === "demo" ? " Exit demo to enter it in your real ledger." : ""))
       : null;
   }
-  if (modeChanged || (formState.confirmingDeleteId != null && !findTx(formState.confirmingDeleteId))) { formState.confirmingDeleteId = null; formState.deleteError = null; }
-  if (modeChanged || (formState.pendingTag && !findTx(formState.pendingTag.id))) { formState.pendingTag = null; formState.tagErrorId = null; formState.tagError = null; }
-  if (modeChanged || (formState.manualEdit && !findTx(formState.manualEdit.id))) formState.manualEdit = null;
-  if (modeChanged || (formState.menuId != null && !findTx(formState.menuId))) formState.menuId = null;
+  if (modeChanged || (formState.confirmingDeleteId != null && gone(formState.confirmingDeleteId))) { formState.confirmingDeleteId = null; formState.deleteError = null; }
+  if (modeChanged || (formState.pendingTag && gone(formState.pendingTag.id))) { formState.pendingTag = null; formState.tagErrorId = null; formState.tagError = null; }
+  if (modeChanged || (formState.manualEdit && gone(formState.manualEdit.id))) formState.manualEdit = null;
+  if (modeChanged || (formState.menuId != null && gone(formState.menuId))) formState.menuId = null;
   if (modeChanged) clearPendingImport();
   if (ev.key == null || (ev.newValue == null && ev.key === LS.real)) { storageIssue = null; damagedRaw = {}; $("storageBanner").style.display = "none"; }
   render();

@@ -4,7 +4,9 @@
 //    registered for the whole site. Another app at the site's root has one
 //    that answers requests from its cache first, which would freeze prices.
 // 2. It keeps one copy of the page, so the home-screen app opens without
-//    signal. The page is always fetched fresh first; the copy is used when
+//    signal. The page is always fetched fresh first, past the browser's own
+//    HTTP cache (GitHub Pages lets it keep the page 10 minutes, which held
+//    back a release); the copy is used when
 //    the network fails, answers with an error (a 5xx or 404 page would
 //    leave the app dead: it has no browser controls), or takes more than
 //    4 seconds — the fresh page still replaces the copy when it arrives.
@@ -57,7 +59,7 @@ self.addEventListener('fetch', (event) => {
   const path = u.origin + u.pathname;
   if (path !== PAGE && path !== PAGE + 'index.html') return; // only the page itself
   const net = (async () => {
-    const fresh = await fetch(req);
+    const fresh = await fetch(req, { cache: 'no-cache' });
     if (fresh.ok) await (await caches.open(CACHE)).put(PAGE, fresh.clone());
     return fresh;
   })();

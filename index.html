@@ -84,14 +84,16 @@
   }
   .mono { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
   .display { font-family: "Orbitron", "IBM Plex Mono", ui-monospace, monospace; }
-  main { max-width: 600px; margin: 0 auto; padding: 0 20px 56px;
+  .page { max-width: 600px; margin: 0 auto; padding: 0 20px 56px;
     padding: 0 max(20px, env(safe-area-inset-right, 0px)) calc(56px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
   button, input, select { font: inherit; min-height: 44px; }
   input { min-width: 0; }
   button { cursor: pointer; }
   button:disabled { opacity: .5; cursor: default; }
+  /* A keyboard focus ring that shows on every surface, in every engine. */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .dim { color: var(--dim); }
-  .small { font-size: 12px; line-height: 16px; }
+  .small { font-size: 12px; line-height: calc(1em + 4px); }
   .label { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
   .gain { color: var(--gain); }
@@ -165,7 +167,7 @@
   .tx-act { min-height: 44px; padding: 0 12px; text-align: left; border-radius: 8px; border: 1px solid var(--control-border); background: transparent; color: var(--text); font-size: 14px; }
   .tx-act-danger { border-color: var(--danger-ink); color: var(--danger-ink); }
   .tx-acct { display: flex; align-items: center; gap: 10px; }
-  .tx-acct select { flex: 1; min-width: 0; min-height: 44px; border: 1px solid var(--control-border); border-radius: 8px; background: transparent; color: var(--text); padding: 0 10px; font-size: 14px; }
+  .tx-acct select { flex: 1; min-width: 0; min-height: 44px; border: 1px solid var(--control-border); border-radius: 8px; background: transparent; color: var(--text); padding: 0 10px; font-size: 16px; }
   /* iOS ignores min-height on its own list control too (the picker was about 28 px
      tall). There it drops iOS's drawing, gets an explicit height, and a drawn
      chevron in place of iOS's. Tapping it still opens iOS's list. */
@@ -218,7 +220,7 @@
   ul.closed li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
   .data-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
   @media (max-width: 420px) { .tx-actions { margin-left: 0; } }
-  @media (max-width: 360px) { main { padding: 0 12px 48px; } .card, .panel-held { padding: 12px !important; } table.hold { font-size: 11px; } #heroBtc { font-size: 32px !important; } }
+  @media (max-width: 360px) { .page { padding: 0 12px 48px; } .card, .panel-held { padding: 12px !important; } table.hold { font-size: 11px; } #heroBtc { font-size: 32px !important; } }
   /* One line: what this is, and the way out. */
   #demoBanner {
     display: none; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 12px 0 0; padding: 5px 5px 5px 12px;
@@ -249,11 +251,12 @@
 </style>
 </head>
 <body>
-<main>
+<div class="page">
   <header class="topbar">
     <h1 class="display">BTC Holdings<span class="sr-only"> — Standalone Tracker</span></h1>
     <button type="button" class="btn-ghost mono" id="refreshBtn" aria-label="Refresh prices now" style="font-size:13px;font-weight:500;padding:0 14px">&#8635; Refresh</button>
   </header>
+  <main>
   <div id="demoBanner" role="status">
     <span class="tag tag-demo">Demo</span>
     <span class="demo-text">Sample data</span>
@@ -267,7 +270,7 @@
     <div class="row-actions" style="margin-top:10px">
       <button type="button" class="btn-ghost" id="storageExportBtn" style="display:none">Export damaged data</button>
       <button type="button" class="btn-ghost" id="storageForgetBtn" style="display:none">Delete set-aside data</button>
-      <button type="button" class="btn-ghost" id="storageClearBtn">Clear all data…</button>
+      <button type="button" class="btn-danger-ghost" id="storageClearBtn">Clear all data…</button>
     </div>
   </div>
 
@@ -363,9 +366,10 @@
       <p class="small" id="clearDone" role="status" style="display:none;margin:10px 0 0">Everything was cleared. The page is empty and ready for new data.</p>
     </div>
   </section>
+  </main>
 
   <footer class="small dim" style="margin-top:32px;line-height:1.6"><p style="margin:0">Prices from CoinGecko, Coinbase, Bitstamp, TradingView, CNBC and Yahoo&nbsp;Finance. Exchange rate from Frankfurter&nbsp;(ECB).</p></footer>
-</main>
+</div>
 <script>
 "use strict";
 
@@ -501,10 +505,13 @@ var MIN_AMOUNT = { BTC: 1e-8, IBIT: 1e-4, FBTC: 1e-4 };
    amount. A lock over BTC_CAP BTC (more than will ever exist) or
    COST_CAP dollars is impossible. */
 var FORM_MAX = 1000000, NOTE_MAX = 120, HARD_MAX = 1e9, HARD_MIN = 1e-12, BTC_CAP = 21e6, COST_CAP = 1e15;
+// The form's smallest price: prices are shown to the cent.
+var MIN_PRICE = 0.01;
 function formLimitsText(r) {
   var btc = r.ticker === "BTC";
   if (r.shares < MIN_AMOUNT[r.ticker]) return btc ? "an amount under 0.00000001 BTC" : "an amount under 0.0001 shares";
   if (r.shares > FORM_MAX) return btc ? "an amount over 1,000,000 BTC" : "an amount over 1,000,000 shares";
+  if (r.price < MIN_PRICE) return "a price under 0.01";
   if (r.price > FORM_MAX) return "a price over 1,000,000";
   if (typeof r.note === "string" && r.note.trim().length > NOTE_MAX) return "a note over 120 characters";
   return null;
@@ -585,7 +592,7 @@ function normalizeLock(r) {
     delete r.impliedBtcPrice; delete r.lockSource; delete r.lockFrom;
     return strayU ? "tidied" : false;
   }
-  if (!lockNumOk(r.btcQty) || !lockNumOk(r.costUsd) || r.btcQty > BTC_CAP || r.costUsd > COST_CAP) {
+  if (!lockNumOk(r.btcQty) || !lockNumOk(r.costUsd) || r.btcQty < HARD_MIN || r.costUsd < HARD_MIN || r.btcQty > BTC_CAP || r.costUsd > COST_CAP) {
     delete r.btcQty; delete r.costUsd; delete r.impliedBtcPrice; delete r.lockSource; delete r.lockFrom;
     return "repaired";
   }
@@ -793,14 +800,17 @@ function btcFmt(v) {
   // (under 0.0000005 BTC, e.g. 1 satoshi) shows all eight, so it never
   // reads as nothing.
   var d = (v !== 0 && Math.abs(v) < 0.0000005) ? 8 : 6;
-  return "\u20BF " + new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+  return "\u20BF " + tinyNum(v, new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v));
 }
+/* An amount below what its decimals can show (an imported 0.000000001)
+   is written out in full rather than as zeros. */
+function tinyNum(v, text) { return v !== 0 && /^-?[0.,]*$/.test(text) ? plainNum(v) : text; }
 /* A share count or wallet BTC amount: ETF shares with 4 decimals, BTC
    with 6, except a non-zero BTC amount under 0.0000005 (e.g. 1 satoshi)
    shows all 8, as btcFmt does. */
 function amountFmt(v, isBtc) {
-  if (!isBtc) return v != null && v !== 0 && Math.abs(v) < 0.00005 ? num(v, 8).replace(/0+$/, "") : num(v, 4);
-  return num(v, (v != null && v !== 0 && Math.abs(v) < 0.0000005) ? 8 : 6);
+  if (!isBtc) return v != null && v !== 0 && Math.abs(v) < 0.00005 ? tinyNum(v, num(v, 8).replace(/0+$/, "")) : num(v, 4);
+  return v != null && isFinite(v) ? tinyNum(v, num(v, (v !== 0 && Math.abs(v) < 0.0000005) ? 8 : 6)) : num(v, 6);
 }
 /* Full decimal text of a number for messages (never exponent notation). */
 function plainNum(v) { return new Intl.NumberFormat("en-US", { maximumFractionDigits: 20, useGrouping: false }).format(v); }
@@ -963,29 +973,31 @@ function fetchEtfTradingView(key) {
 }
 
 /* Fallback: Yahoo Finance's chart API. Yahoo does not answer browser
-   pages directly (no CORS headers), so it is reached through public
-   CORS proxies, in order. Only the symbol is sent — never ledger data.
-   Only the response's meta block is read (live price, previous close,
-   quote time): no daily bars are requested or used. */
+   pages directly (no CORS headers), so it is reached through a public
+   CORS proxy. Only the symbol is sent — never ledger data. Only the
+   response's meta block is read (live price, previous close, quote
+   time): no daily bars are requested or used. One proxy: in December
+   2026 it answered 5 of 12 tries, in under 5 seconds, and two others
+   never did. A try is given up after 8 seconds (a failed one took about
+   20). An answer for another symbol or currency is not used. */
 var PROXIES = [
-  function (u) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); },
-  function (u) { return "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u); },
-  function (u) { return "https://api.allorigins.win/get?url=" + encodeURIComponent(u); }
+  function (u) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); }
 ];
+var PROXY_MS = 8000;
 function fetchYahooLive(symbol, key) {
   var url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(symbol) +
     "?range=1d&interval=1d";
   var attempt = function (i) {
     if (i >= PROXIES.length) return Promise.reject(new Error("all proxies failed for " + symbol));
-    return fetchText(PROXIES[i](url), 20000).then(function (text) {
+    return fetchText(PROXIES[i](url), PROXY_MS).then(function (text) {
       var data;
       try { data = JSON.parse(text); } catch (e) { throw new Error("bad response"); }
-      if (data && typeof data.contents === "string") data = JSON.parse(data.contents); // allorigins /get wraps
       var res = data && data.chart && data.chart.result && data.chart.result[0];
       var meta = res && res.meta;
       if (!meta || typeof meta.regularMarketPrice !== "number" || !(meta.regularMarketPrice > 0)) {
         throw new Error("no chart data");
       }
+      if (meta.symbol !== symbol || meta.currency !== (key === "IBIT" ? "USD" : "CAD")) throw new Error("not " + symbol);
       var prev = typeof meta.chartPreviousClose === "number" ? meta.chartPreviousClose
         : (typeof meta.previousClose === "number" ? meta.previousClose : null);
       var change = (prev != null && prev !== 0) ? (meta.regularMarketPrice / prev - 1) * 100
@@ -1032,15 +1044,22 @@ function etfQuoteStale(ticker, asOf) {
   return t < nyCloseMs(d, ticker) - (closeMinOf(ticker, d) - MARKET_OPEN_MIN) * 60000;
 }
 
+var QUOTE_JUMP_MAX = 10, QUOTE_JUMP_MS = 24 * 3600 * 1000;
 function storeQuote(key, price, currency, changePercent, asOf, source) {
   // A missing, zero, negative or non-numeric price is a failed fetch: it
   // never replaces a good quote, and the feed is flagged as failed.
-  if (typeof price !== "number" || !isFinite(price) || !(price > 0)) throw new Error("bad " + key + " price");
+  if (typeof price !== "number" || !isFinite(price) || !(price > 0) || price > HARD_MAX) throw new Error("bad " + key + " price");
   // Nor does an answer older than the quote already held, or an undated
   // one when the held quote is dated (a lagging or cached answer): the
   // newer quote stays, flagged stale once it is old.
   var held = cache.quotes[key], tHeld = held ? quoteMs(held.asOf) : NaN, tNew = quoteMs(asOf);
   if (!isNaN(tHeld) && (isNaN(tNew) || tNew < tHeld)) throw new Error("older " + key + " answer");
+  // Nor a price more than 10 times above or below one fetched in the last
+  // 24 hours: no fund, BTC or USD/CAD moves that much in a day, and a feed
+  // answer that does is broken (a misplaced decimal point, another unit).
+  // After 24 hours without a usable answer, any positive price is taken.
+  var fHeld = held ? quoteMs(held.fetchedAt) : NaN;
+  if (held && held.price > 0 && !isNaN(fHeld) && Date.now() - fHeld < QUOTE_JUMP_MS && priceRatio(price, held.price) > QUOTE_JUMP_MAX) throw new Error("implausible " + key + " price");
   cache.quotes[key] = {
     price: price, currency: currency || null,
     changePercent: (changePercent == null || !isFinite(changePercent)) ? null : changePercent,
@@ -1098,7 +1117,11 @@ function fetchBtcCoinbase() {
 function storeBtc(q) { storeQuote("BTC", q.price, "USD", q.change, q.asOf, q.source); }
 function fetchBtcLive() {
   return fetchBtcCoinGecko().then(function (cg) {
-    if (!isStale(cg.asOf)) return storeBtc(cg);
+    // A fresh CoinGecko price older than the one held (after Coinbase
+    // answered last time) isn't used: Coinbase is asked, as for a failure.
+    if (!isStale(cg.asOf)) {
+      try { return storeBtc(cg); } catch (e) { return fetchBtcCoinbase().then(storeBtc); }
+    }
     // An old or undated CoinGecko price: Coinbase's if it is fresh, else
     // CoinGecko's after all (shown stale, as before).
     return fetchBtcCoinbase().then(function (cb) { storeBtc(isStale(cb.asOf) ? cg : cb); },
@@ -1112,7 +1135,8 @@ function fetchFxLive() {
   return fetchJson("https://api.frankfurter.dev/v1/latest?base=USD&symbols=CAD", 15000)
     .then(function (d) {
       var rate = d && d.rates && d.rates.CAD;
-      if (!fxPlausible(rate) || typeof d.date !== "string" || !isRealDate(d.date)) throw new Error("no FX rate");
+      // A rate from another base currency (EUR to CAD, say) is not USD/CAD.
+      if (d.base !== "USD" || !fxPlausible(rate) || typeof d.date !== "string" || !isRealDate(d.date)) throw new Error("no FX rate");
       storeQuote("USDCAD", rate, "CAD", null, d.date + "T00:00:00Z");
     });
 }
@@ -1127,12 +1151,21 @@ function refreshAll() {
   if (feedState.refreshing) return Promise.resolve();
   feedState.refreshing = true;
   renderMarket();
+  // Each price is drawn as soon as its own feed answers: a slow one
+  // (the Yahoo fallback) doesn't hold back the others.
+  var keys = ["BTC", "USDCAD", "IBIT", "FBTC"];
   var jobs = [
     fetchBtcLive().catch(function (e) { return e; }),
     fetchFxLive().catch(function (e) { return e; }),
     fetchEtfLive("IBIT", "IBIT").catch(function (e) { return e; }),
     fetchEtfLive("FBTC.TO", "FBTC").catch(function (e) { return e; })
-  ];
+  ].map(function (job, i) {
+    return job.then(function (r) {
+      feedState.failed[keys[i]] = r instanceof Error;
+      try { render(); } catch (e) { if (window.console) console.error(e); }
+      return r;
+    });
+  });
   return Promise.all(jobs).then(function (results) {
     ["BTC", "USDCAD", "IBIT", "FBTC"].forEach(function (k, i) { feedState.failed[k] = results[i] instanceof Error; });
     var failed = results.filter(function (r) { return r instanceof Error; }).length;
@@ -1274,29 +1307,31 @@ function lockFromPrices(ticker, shares, price, etfPrice, btcPrice, fx) {
   var ratio = etfUsd / btcPrice;
   var implied = tradePriceUsd / ratio;
   if (!(ratio > 0) || !(implied > 0) || !isFinite(implied) || !(costUsd > 0)) return null;
+  // A lock the loader would call impossible is never made (it stays unlocked).
+  if (costUsd > COST_CAP || shares * ratio > BTC_CAP || costUsd < HARD_MIN || shares * ratio < HARD_MIN) return null;
   return { btcQty: shares * ratio, costUsd: costUsd, impliedBtcPrice: implied, ratio: ratio };
 }
 
 /* Price check. A lock is permanent, so it is never made from prices
-   that look wrong. Two independent anchors are compared with the fetched
-   prices: the fund's usual BTC per share (ETF price in USD / BTC price),
-   which moves only by the fund's fee, a fraction of a percent a year —
-   IBIT 0.000569 in Jan 2025 and 0.000565 in Nov 2026, FBTC 0.000330 in
-   Oct-Nov 2026 — and the trade price the user typed. A buy is held back
-   only when BOTH disagree: its BTC per share is more than 15% from the
-   usual one AND the fetched ETF price is more than 20% from the trade
-   price (either way). That catches a bad feed answer, a split-adjusted
-   close for a pre-split trade, or another fund's price. An average-cost
-   or rounded trade price still locks (the BTC amount does not depend on
-   it), and so does a trade after a real future split (its BTC per share
-   moves, but the typed price agrees with the new close). A held-back
-   buy stays unlocked and says why; Edit ₿ still sets it. */
+   that look wrong. The anchor is the fund's usual BTC per share
+   (ETF price in USD / BTC price), which moves only by the fund's fee, a
+   fraction of a percent a year — IBIT 0.000569 in Jan 2025 and 0.000565
+   in Nov 2026, FBTC 0.000330 in Oct-Nov 2026. A buy whose fetched prices
+   give a BTC per share more than 15% from the usual one is held back,
+   whatever price was typed: that catches a wrong BTC price (round 17
+   locked a buy 10 times too large from one, as the typed price agreed
+   with the close), a bad ETF price, a split-adjusted close or another
+   fund's price. A trade after a real future split is held too, until
+   the usual figure is updated in a new build; Edit ₿ sets it meanwhile.
+   An average-cost or rounded trade price still locks (the BTC amount
+   does not depend on it). A held-back buy stays unlocked and says why,
+   naming the gap to the typed price when that is over 20%. */
 var USUAL_BTC_PER_SHARE = { IBIT: 0.000567, FBTC: 0.000330 }, RATIO_BAND = 0.15, PRICE_CHECK_MAX_GAP = 0.2;
 function ratioUsual(ticker, ratio) { var u = USUAL_BTC_PER_SHARE[ticker]; return !u || (ratio > u * (1 - RATIO_BAND) && ratio < u * (1 + RATIO_BAND)); }
 // A price gap counts the same either way: the larger price over the smaller.
 function priceRatio(price, ref) { return Math.max(price, ref) / Math.min(price, ref); }
 function priceFarOff(price, ref) { return price > 0 && ref > 0 && isFinite(price) && isFinite(ref) && priceRatio(price, ref) - 1 > PRICE_CHECK_MAX_GAP; }
-function lockHeldBack(ticker, price, etfPrice, ratio) { return !ratioUsual(ticker, ratio) && priceFarOff(price, etfPrice); }
+function lockHeldBack(ticker, price, etfPrice, ratio) { return !ratioUsual(ticker, ratio); }
 function priceGapText(price, ref) {
   var r = priceRatio(price, ref), dir = ref < price ? "lower" : "higher";
   return r >= 2 ? "about " + (r < 10 ? r.toFixed(1).replace(/\.0$/, "") : Math.round(r)) + " times " + dir + " than"
@@ -1420,10 +1455,12 @@ function fetchYahooCloses(key, iso) {
   var url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(YAHOO_SYMBOLS[key]) + "?period1=" + p1 + "&period2=" + p2 + "&interval=1d";
   var attempt = function (i) {
     if (i >= PROXIES.length) return Promise.reject(new Error("all proxies failed"));
-    return fetchText(PROXIES[i](url), 20000).then(function (text) {
+    return fetchText(PROXIES[i](url), PROXY_MS).then(function (text) {
       var data = JSON.parse(text);
-      if (data && typeof data.contents === "string") data = JSON.parse(data.contents);
       var res = data && data.chart && data.chart.result && data.chart.result[0];
+      // Bars for another fund, or in another currency, are not this fund's closes.
+      var meta = res && res.meta;
+      if (!meta || meta.symbol !== YAHOO_SYMBOLS[key] || meta.currency !== TICKERS[key].currency) throw new Error("not " + key);
       var ts = res && res.timestamp, q = res && res.indicators && res.indicators.quote && res.indicators.quote[0];
       if (!Array.isArray(ts) || !q || !Array.isArray(q.close)) throw new Error("no bars");
       var out = {};
@@ -1483,7 +1520,7 @@ function fetchBtcAt(ms) {
 function fetchFxOn(iso) {
   return fetchJson("https://api.frankfurter.dev/v1/" + iso + "?base=USD&symbols=CAD", 15000).then(function (d) {
     var rate = d && d.rates && d.rates.CAD;
-    if (!fxPlausible(rate) || typeof d.date !== "string" || !isRealDate(d.date)) throw new Error("no FX rate");
+    if (!d || d.base !== "USD" || !fxPlausible(rate) || typeof d.date !== "string" || !isRealDate(d.date)) throw new Error("no FX rate");
     // The ECB has no rate on weekends and its holidays; the latest earlier
     // one (up to 5 days back) stands in, as Frankfurter returns it. An
     // earlier rate for a day the ECB published one is not used.
@@ -1837,7 +1874,12 @@ function buildPortfolio(txs) {
     var mvCad = mvNative != null ? toCad(mvNative, cfg.currency) : null;
     var unNative = mvNative != null ? mvNative - math.costBasisNative : null;
     var costUsdNow = toUsd(math.costBasisNative, cfg.currency);
-    var unUsd = (mvUsd != null && costUsdNow != null) ? mvUsd - costUsdNow : null;
+    // FBTC's cost in USD is what its buys cost in USD on their trade dates
+    // (the locked buys' USD cost), so its USD profit includes what USD/CAD
+    // did since. While a held buy is unlocked, the cost at today's rate
+    // stands in. Its CAD profit is in CAD, unchanged.
+    var costUsd = cfg.currency !== "USD" && math.costBasisUsdAtTrade != null ? math.costBasisUsdAtTrade : costUsdNow;
+    var unUsd = (mvUsd != null && costUsd != null) ? mvUsd - costUsd : null;
     var fixedEntry = (math.costBasisUsdAtTrade != null && math.btcHeld != null && math.btcHeld > 0)
       ? math.costBasisUsdAtTrade / math.btcHeld : null;
     var btcLive = (mvUsd != null && btcPrice != null && btcPrice > 0) ? mvUsd / btcPrice : null;
@@ -1852,6 +1894,8 @@ function buildPortfolio(txs) {
       marketValueNative: mvNative, marketValueUsd: mvUsd, marketValueCad: mvCad,
       unrealizedPnlNative: unNative, unrealizedPnlUsd: unUsd,
       unrealizedPnlPct: (unNative != null && math.costBasisNative > 0) ? (unNative / math.costBasisNative) * 100 : null,
+      costBasisUsd: costUsd, costBasisUsdToday: costUsdNow,
+      unrealizedPnlUsdPct: (unUsd != null && costUsd > 0) ? (unUsd / costUsd) * 100 : null,
       realizedPnlNative: math.realizedPnlNative,
       btcEquivalent: math.btcHeld, btcValueLive: btcLive,
       avgBtcEntryPriceUsd: fixedEntry,
@@ -1885,7 +1929,7 @@ function buildPortfolio(txs) {
     var heldSlice = slicePositions.filter(function (p) { return p.shares > 0; });
     var sValueUsd = sumHeld(heldSlice, function (p) { return p.marketValueUsd; });
     var sValueCad = sumHeld(heldSlice, function (p) { return p.marketValueCad; });
-    var sCostUsd = sumHeld(heldSlice, function (p) { return toUsd(p.costBasisNative, p.currency); });
+    var sCostUsd = sumHeld(heldSlice, function (p) { return p.costBasisUsd; });
     var sRealizedUsd = realizedUsdOf(slicePositions);
     accounts.push({
       account: acct,
@@ -1904,9 +1948,10 @@ function buildPortfolio(txs) {
   var held = positions.filter(function (p) { return p.shares > 0; });
   var valueUsd = sumHeld(held, function (p) { return p.marketValueUsd; });
   var valueCad = sumHeld(held, function (p) { return p.marketValueCad; });
-  var costUsd = sumHeld(held, function (p) { return toUsd(p.costBasisNative, p.currency); });
+  var costUsd = sumHeld(held, function (p) { return p.costBasisUsd; });
+  var costUsdToday = sumHeld(held, function (p) { return p.costBasisUsdToday; });
   var unrealizedUsd = (valueUsd != null && costUsd != null) ? valueUsd - costUsd : null;
-  var unrealizedCad = (valueCad != null && fx != null && costUsd != null) ? valueCad - costUsd * fx : null;
+  var unrealizedCad = (valueCad != null && fx != null && costUsdToday != null) ? valueCad - costUsdToday * fx : null;
   var realizedUsd = realizedUsdOf(positions);
 
   var totalsFixed = (function () {
@@ -1965,6 +2010,9 @@ function demoTag() { return mode === "demo" ? " <span class=\"tag tag-demo\">Dem
 /* A typed amount or price: plain digits with at most one decimal point
    ("0.05", ".5", "12."). Anything else — "0x10", "1e3", "Infinity" — is
    not a number here, though Number() would read it as one. */
+function commaProblem(sharesRaw, priceRaw) {
+  return /,/.test(String(sharesRaw || "") + String(priceRaw || "")) ? "Use a dot for decimals and no commas, for example 1234.50." : null;
+}
 function typedNumber(text) { var t = String(text == null ? "" : text).trim(); return /^(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN; }
 /* The form's checks on a trade's amount, price and date, shared by Save
    and the preview (which shows the same message instead of figures). */
@@ -1974,6 +2022,7 @@ function tradeFieldProblem(ticker, shares, price, date) {
   if (shares < MIN_AMOUNT[ticker]) return isBtc ? "Enter an amount of at least 0.00000001 BTC (1 satoshi)." : "Enter at least 0.0001 shares.";
   if (shares > FORM_MAX) return isBtc ? "Enter an amount of at most 1,000,000 BTC." : "Enter a number of shares of at most 1,000,000.";
   if (!price || isNaN(price) || price <= 0) return isBtc ? "Enter the price per Bitcoin (greater than zero)." : "Enter the price per share (greater than zero).";
+  if (price < MIN_PRICE) return "Enter a price of at least 0.01.";
   if (price > FORM_MAX) return "Enter a price of at most 1,000,000.";
   if (!isRealDate(date)) return "Pick the trade date.";
   // "Today" is the New York date (both exchanges' calendar), whatever
@@ -2016,6 +2065,8 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw) {
   var head = "<div style=\"display:flex;align-items:baseline;justify-content:space-between;gap:8px\">" +
     "<p class=\"stat-label\" style=\"margin:0\">Preview</p>" +
     "<p class=\"small dim\" style=\"margin:0\">" + esc(account || "Untagged") + " ·\u00a0" + (side === "buy" && !isBtc ? "BTC at trade-date prices" : "at current prices") + "</p></div>";
+  var comma = commaProblem(sharesRaw, priceRaw);
+  if (comma) return head + (comma === formState.formError ? "" : "<p class=\"error\" role=\"alert\" style=\"margin:8px 0 0;font-size:14px\">" + esc(comma) + "</p>");
   var s = typedNumber(sharesRaw), p = typedNumber(priceRaw);
   if (!sharesRaw || !priceRaw || !isFinite(s) || s <= 0 || !isFinite(p) || p <= 0) {
     // Nothing to preview yet: one line.
@@ -2026,7 +2077,7 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw) {
   }
   // What Save would refuse is not previewed: the preview gives Save's message.
   var problem = tradeFieldProblem(ticker, s, p, dateRaw);
-  if (problem) return head + "<p class=\"error\" role=\"alert\" style=\"margin:8px 0 0;font-size:14px\">" + esc(problem) + "</p>";
+  if (problem) return head + (problem === formState.formError ? "" : "<p class=\"error\" role=\"alert\" style=\"margin:8px 0 0;font-size:14px\">" + esc(problem) + "</p>");
 
   // Replay the ledger with this trade inserted at its own date, through
   // the same funding check and position math the save path uses, and
@@ -2280,7 +2331,7 @@ function renderHoldings(data, txs) {
         "<span class=\"hold-tk\">" + p.ticker + "</span><span class=\"hold-sub\">" + esc(holdAccounts(data, txs, p.ticker, true)) + "</span></button></th>" +
         (p.btcEquivalent != null ? "<td style=\"color:var(--accent)\">" + esc(amountFmt(p.btcEquivalent, true)) + "</td>" : "<td>—<span class=\"badge badge-sm\">Not yet available</span></td>") +
         "<td><span class=\"nw\">" + esc(money(p.marketValueUsd, "USD")) + "</span>" + (valueStale(p.ticker) ? "<span class=\"badge badge-sm\">stale</span>" : "") + "</td>" +
-        "<td>" + profitCell(p.unrealizedPnlUsd, p.unrealizedPnlPct) + "</td></tr>";
+        "<td>" + profitCell(p.unrealizedPnlUsd, p.unrealizedPnlUsdPct) + "</td></tr>";
     });
     h += "</tbody>";
     if (rows.length >= 2) {
@@ -2407,12 +2458,12 @@ function renderForm(hasTx) {
   });
   h += "</div>";
   h += "<div class=\"grid2\" style=\"margin-top:12px\">" +
-    "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Amount (BTC)" : "Shares") + "</span><input id=\"fShares\" inputmode=\"decimal\" placeholder=\"" + (isBtc ? "0.050000" : "0.0000") + "\" aria-label=\"" + (isBtc ? "Amount in Bitcoin" : "Shares") + "\" type=\"number\" min=\"0\" step=\"any\" required></label>" +
-    "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Price per BTC (USD)" : "Price per share (" + cur + ")") + "</span><input id=\"fPrice\" inputmode=\"decimal\" placeholder=\"0.00\" aria-label=\"" + (isBtc ? "Price per Bitcoin in USD" : "Price per share in " + cur) + "\" type=\"number\" min=\"0\" step=\"any\" required></label></div>";
+    "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Amount (BTC)" : "Shares") + "</span><input id=\"fShares\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"" + (isBtc ? "0.050000" : "0.0000") + "\" required></label>" +
+    "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Price per BTC (USD)" : "Price per share (" + cur + ")") + "</span><input id=\"fPrice\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"0.00\" required></label></div>";
   h += "<div class=\"stack1\" style=\"margin-top:12px\">" +
-    "<label class=\"field\"><span class=\"small dim\">Date</span><span class=\"datebox\"><input id=\"fDate\" type=\"date\" aria-label=\"Trade date\" required value=\"" + esc(defaultTradeDate()) + "\"></span></label>" +
-    "<label class=\"field\"><span class=\"small dim\">Note</span><input id=\"fNote\" type=\"text\" maxlength=\"120\" placeholder=\"Optional\" aria-label=\"Note (optional)\"></label></div>";
-  h += "<div id=\"fPreview\" aria-label=\"Trade preview\" style=\"margin-top:16px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);padding:12px 16px\"></div>";
+    "<label class=\"field\"><span class=\"small dim\">Date</span><span class=\"datebox\"><input id=\"fDate\" type=\"date\" required value=\"" + esc(defaultTradeDate()) + "\"></span></label>" +
+    "<label class=\"field\"><span class=\"small dim\">Note</span><input id=\"fNote\" type=\"text\" maxlength=\"120\" placeholder=\"Optional\"></label></div>";
+  h += "<div id=\"fPreview\" role=\"status\" aria-label=\"Trade preview\" style=\"margin-top:16px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);padding:12px 16px\"></div>";
   if (formState.formError) h += "<p class=\"error\" role=\"alert\" style=\"margin:12px 0 0\">" + esc(formState.formError) + "</p>";
   h += "<div style=\"display:flex;gap:8px;margin-top:16px\">" +
     "<button type=\"submit\" class=\"btn-accent\" style=\"flex:1;padding:10px\">Save " + formState.side + "</button>";
@@ -2476,7 +2527,10 @@ function renderForm(hasTx) {
     ev.preventDefault();
     if (Date.now() - formState.savedAt < 600) return;
     saveDraft();
-    var fail = function (msg) { formState.formError = msg; renderForm(hasTx); };
+    // A refused save puts the cursor back in the field the message is about.
+    var fail = function (msg, field) { formState.formError = msg; renderForm(hasTx); refocusForm(field || formProblemField(msg)); };
+    var comma = commaProblem($("fShares").value, $("fPrice").value);
+    if (comma) return fail(comma, /,/.test($("fShares").value) ? "#fShares" : "#fPrice");
     var shares = typedNumber($("fShares").value), price = typedNumber($("fPrice").value);
     var date = $("fDate").value, note = $("fNote").value.trim();
     var problem = tradeFieldProblem(formState.ticker, shares, price, date);
@@ -2519,8 +2573,16 @@ function renderForm(hasTx) {
     // inherits the account picked for this one.
     formState.account = defaultAccount(formState.ticker);
     render();
+    // The cursor stays on Save, not lost to the top of the page.
+    refocusForm("button[type=submit]");
     lockPending();
   });
+}
+function formProblemField(msg) {
+  if (/^Enter (the|a) price/.test(msg)) return "#fPrice";
+  if (/^Pick the trade date|^The trade date|started trading on/.test(msg)) return "#fDate";
+  if (/^Keep the note/.test(msg)) return "#fNote";
+  return "#fShares";
 }
 
 var LOCK_TITLES = {
@@ -2531,9 +2593,12 @@ var LOCK_TITLES = {
 };
 function priceCheckText(ticker, price, c) {
   var cur = TICKERS[ticker] ? TICKERS[ticker].currency : "USD";
+  var far = priceFarOff(price, c.ref);
   return (c.live ? "The live " + ticker + " price is " : "The " + ticker + " close on " + c.date + " was ") + money(c.ref, cur) +
-    ", " + priceGapText(price, c.ref) + " the price you entered (" + money(price, cur) + "), and it gives " + c.ratio.toPrecision(3) +
-    " BTC per share against " + ticker + "'s usual " + USUAL_BTC_PER_SHARE[ticker] + ". Check the price, or set the BTC yourself with Edit ₿ if it is right.";
+    (far ? ", " + priceGapText(price, c.ref) + " the price you entered (" + money(price, cur) + "), and it gives " : ". With the BTC price at that time it gives ") +
+    c.ratio.toPrecision(3) + " BTC per share against " + ticker + "'s usual " + USUAL_BTC_PER_SHARE[ticker] + ". " +
+    (far ? "Check the price, or set the BTC yourself with Edit ₿ if it is right."
+      : "One of the fetched prices may be wrong, or the fund may have split its shares. Set the BTC yourself with Edit ₿ if your trade is right.");
 }
 function lockStatusText(tx) {
   var s = lockStatus[mode + "|" + tx.id];
@@ -2575,7 +2640,7 @@ function manualEditHtml(tx, me) {
 function findTx(id) { var row = null; activeTxs().forEach(function (t) { if (t.id === id) row = t; }); return row; }
 // What makes a trade the same trade: an id can be reused for another
 // (after an import or a delete in another tab).
-function tradeKey(t) { return [t.ticker, t.side, t.shares, t.price, t.tradedOn].join("|"); }
+function tradeKey(t) { return [t.ticker, t.side, t.shares, t.price, t.tradedOn, t.account, t.note].join("|"); }
 function manualCostUsd(tx) {
   if (tx.costUsd != null) return Promise.resolve(tx.costUsd);
   if (tx.ticker === "IBIT") return Promise.resolve(tx.shares * tx.price);
@@ -2591,7 +2656,9 @@ function bindManualEdit() {
     b.addEventListener("click", function () {
       var tx = findTx(Number(b.getAttribute("data-me-open")));
       if (!tx) return;
-      formState.manualEdit = { id: tx.id, mode: mode, step: "edit", value: tx.btcQty != null ? String(Number(tx.btcQty.toFixed(8))) : "", error: null };
+      // Pre-filled as plain decimals (never "5.7e-7"), rounded to the satoshi.
+      var pre = tx.btcQty != null ? tx.btcQty.toFixed(8).replace(/\.?0+$/, "") : "";
+      formState.manualEdit = { id: tx.id, mode: mode, step: "edit", value: pre === "0" ? "" : pre, error: null };
       render();
       var inp = $("meInput"); if (inp) inp.focus();
     });
@@ -2611,6 +2678,7 @@ function bindManualEdit() {
       if (!tx) { formState.manualEdit = null; render(); return; }
       var raw = String(me.value || "").trim(), v = typedNumber(raw);
       if (!raw || !isFinite(v) || !(v > 0)) { me.error = "Enter the BTC amount as a number greater than zero."; render(); return; }
+      if (v < MIN_AMOUNT.BTC) { me.error = "Enter at least 0.00000001 BTC (1 satoshi)."; render(); return; }
       if (v > 1000000) { me.error = "Enter an amount of at most 1,000,000 BTC."; render(); return; }
       me.error = null; me.step = "loading";
       var snap = { shares: tx.shares, price: tx.price, tradedOn: tx.tradedOn, ticker: tx.ticker };
@@ -3359,7 +3427,7 @@ $("importFile").addEventListener("change", function () {
     try { parsed = JSON.parse(String(reader.result)); }
     catch (e) { importError("That file is not valid JSON — nothing was imported."); return; }
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      if (parsed.app != null && parsed.app !== "btc-holdings-standalone") { importError("That file was made by another app (" + String(parsed.app).slice(0, 60) + "), not this tracker — nothing was imported."); return; }
+      if (parsed.app != null && parsed.app !== "btc-holdings-standalone") { importError("That file was made by another app" + (typeof parsed.app === "string" ? " (" + parsed.app.slice(0, 60) + ")" : "") + ", not this tracker — nothing was imported."); return; }
       if (parsed.version != null && parsed.version !== 1) { importError("That file is export version " + String(JSON.stringify(parsed.version)).slice(0, 20) + "; this tracker reads version 1 only — nothing was imported."); return; }
     }
     var rows = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === "object" ? parsed.transactions : null);
@@ -3378,7 +3446,9 @@ $("importFile").addEventListener("change", function () {
 
       else if (r.account != null && ACCOUNT_LIST.indexOf(r.account) < 0) bad = "account must be RRSP, TFSA, FHSA, Margin or Crypto";
       else if (r.note != null && typeof r.note !== "string") bad = "note must be text";
-      else if (r.side === "buy" && (r.btcQty != null || r.costUsd != null) && (!lockNumOk(r.btcQty) || !lockNumOk(r.costUsd) || r.btcQty > BTC_CAP || r.costUsd > COST_CAP)) bad = "a buy's locked BTC figures must be positive numbers (at most 21,000,000 BTC)";
+      else if (r.side === "buy" && (r.btcQty != null || r.costUsd != null) && (!lockNumOk(r.btcQty) || !lockNumOk(r.costUsd) || r.btcQty < HARD_MIN || r.costUsd < HARD_MIN || r.btcQty > BTC_CAP || r.costUsd > COST_CAP)) bad = "a buy's locked BTC figures must be numbers from 0.000000000001 to 21,000,000 BTC";
+      // B5: a wallet buy locks at its own amount and cost, so it can't be over the caps either.
+      else if (r.side === "buy" && r.ticker === "BTC" && (r.shares > BTC_CAP || r.shares * r.price > COST_CAP)) bad = "a wallet buy can be at most 21,000,000 BTC, at a cost of at most US$1,000,000,000,000,000";
       else if (r.side === "buy" && r.ticker === "BTC" && r.btcQty != null && !(nearlyEqual(r.btcQty, r.shares) && nearlyEqual(r.costUsd, r.shares * r.price))) bad = "a wallet buy's locked BTC must equal its amount, and its cost must equal amount × price";
       else if (r.lockSource != null && (LOCK_SOURCES.indexOf(r.lockSource) < 0 || r.side !== "buy" || r.ticker === "BTC" || r.btcQty == null)) bad = "lockSource must be close, live, manual or prevClose, and only on an ETF buy with locked BTC figures";
       else if (r.lockSource === "prevClose" && !(typeof r.lockFrom === "string" && isRealDate(r.lockFrom) && r.lockFrom < r.tradedOn)) bad = "a prevClose lock needs lockFrom, a real date before tradedOn";

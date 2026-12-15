@@ -2724,7 +2724,12 @@ function openTradeEdit(id) {
   formState.formError = null;
   closeRowMenus();
   render();
-  refocusForm("#formH");
+  showAndFocus($("txForm"), $("formH"), "start");
+}
+/* Scroll el into view, then focus target without a second jump. */
+function showAndFocus(el, target, block) {
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: block });
+  if (target) { try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); } }
 }
 function endTradeEdit() {
   var ed = formState.edit;
@@ -2735,7 +2740,7 @@ function endTradeEdit() {
 }
 function focusRowMenu(id) {
   var b = id != null ? $("txList").querySelector("[data-menu=\"" + id + "\"]") : null;
-  if (b) b.focus(); else refocusForm("#openFormBtn");
+  if (b) showAndFocus(b.closest("li") || b, b, "center"); else refocusForm("#openFormBtn");
 }
 /* Save changes: the form's checks have passed. The trade must still be
    the one that was opened (another tab may have changed or deleted it). */

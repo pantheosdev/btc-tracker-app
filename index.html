@@ -39,6 +39,9 @@
   exchange) locks from the previous trading day's close. Stale or
   mismatched quotes never lock, so the buy stays unlocked and retries.
   Existing locks are never re-locked; Edit ₿ sets a manual override.
+  Edit trade changes a saved trade through the same form: on the same
+  asset and trade date a buy keeps its BTC per share (the amount scales
+  its BTC, amount × price its cost); a new asset or date locks it again.
   Bitcoin held natively in a wallet needs no ratio: the amount bought is
   the BTC bought and the price paid per Bitcoin is the entry.
 -->
@@ -328,7 +331,7 @@
     <div id="accountsBody"></div>
   </section>
 
-  <!-- History: trades by month, newest first; each row's ⋯ menu holds Edit ₿, the account and Delete -->
+  <!-- History: trades by month, newest first; each row's ⋯ menu holds Edit trade, Edit ₿, the account and Delete -->
   <section aria-labelledby="historyH" class="card" id="txSection" style="display:none;margin-top:20px">
     <h2 class="display" id="historyH" tabindex="-1" style="font-size:14px;margin:0">History</h2>
     <div id="txList"></div>
@@ -2032,7 +2035,7 @@ function tradeFieldProblem(ticker, shares, price, date) {
   return null;
 }
 var CONFIRM_ARM_MS = 450; // a confirm button ignores clicks this soon after it appears (double-click safety)
-var formState = { armedAt: 0, savedAt: 0, open: null, ticker: "IBIT", account: null, side: "buy", confirmingDeleteId: null, deleteError: null, formError: null, tagErrorId: null, tagError: null, pendingTag: null, manualEdit: null, menuId: null };
+var formState = { armedAt: 0, savedAt: 0, open: null, ticker: "IBIT", account: null, side: "buy", confirmingDeleteId: null, deleteError: null, formError: null, tagErrorId: null, tagError: null, pendingTag: null, manualEdit: null, menuId: null, edit: null };
 
 /* Which Holdings row's details are shown: in memory only, and back to
    the first row on a reload or a mode switch. */
@@ -2059,7 +2062,7 @@ function closeRowMenus() {
    through the save path's funding check and the totals' math, and the
    chosen account's figures are compared before and after. Returns the
    panel's inner HTML. */
-function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw) {
+function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw, editId) {
   var cur = ticker === "FBTC" ? "CAD" : "USD";
   var isBtc = ticker === "BTC";
   var head = "<div style=\"display:flex;align-items:baseline;justify-content:space-between;gap:8px\">" +
@@ -2082,10 +2085,16 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw) {
   // Replay the ledger with this trade inserted at its own date, through
   // the same funding check and position math the save path uses, and
   // read the selected account's bucket before and after.
-  var txs = activeTxs();
-  var candidate = { id: nextId(txs), ticker: ticker, side: side, shares: s, price: p, tradedOn: dateRaw, note: null, account: account };
+  // An edit replays the ledger without the trade as it was, then with it as edited.
+  var all = activeTxs(), old = editId != null ? findTx(editId) : null;
+  var txs = old ? all.filter(function (t) { return t.id !== old.id; }) : all;
+  var candidate = { id: old ? old.id : nextId(all), ticker: ticker, side: side, shares: s, price: p, tradedOn: dateRaw, note: null, account: account };
   var lockNote = "", lockWarn = false, lockChip = "";
-  if (side === "buy") {
+  var kept = old && side === "buy" && ticker !== "BTC" ? editedTrade(old, candidate) : null;
+  if (kept && kept.btcQty != null) {
+    candidate.btcQty = kept.btcQty; candidate.costUsd = kept.costUsd; candidate.impliedBtcPrice = kept.costUsd / kept.btcQty;
+    lockNote = keptLockNote(old, kept);
+  } else if (side === "buy") {
     var pl = previewLock(ticker, s, p, dateRaw);
     var lock = pl.lock;
     lockNote = pl.note;
@@ -2094,7 +2103,9 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw) {
     if (lock) { candidate.btcQty = lock.btcQty; candidate.costUsd = lock.costUsd; candidate.impliedBtcPrice = lock.impliedBtcPrice; }
   }
   var withCand = txs.concat([candidate]);
-  if (side === "sell") {
+  var editProblem = old ? editUncoveredText(all, all.map(function (t) { return t.id === old.id ? candidate : t; }), old.id) : null;
+  if (editProblem) return head + (editProblem === formState.formError ? "" : "<p class=\"error\" role=\"alert\" style=\"margin:8px 0 0;font-size:14px\">" + esc(editProblem) + "</p>");
+  if (side === "sell" && !old) {
     try {
       assertNoNewUncovered(txs, withCand);
     } catch (e) {
@@ -2133,7 +2144,8 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw) {
   }
   cells += stat("BTC held after ·\u00a0" + ticker, esc(btcFmt(bucketBtc)), true);
   cells += stat("Total BTC held", esc(btcFmt(after.totals.btcEquivalent)), true);
-  return head + "<div class=\"grid2\" style=\"margin-top:10px;gap:12px\">" + cells + "</div>" +
+  var wasLine = old ? "<p class=\"small dim\" id=\"fEditBefore\" style=\"margin:8px 0 0\">Before this edit: total BTC held " + esc(btcFmt(buildPortfolio(all).totals.btcEquivalent)) + "</p>" : "";
+  return head + "<div class=\"grid2\" style=\"margin-top:10px;gap:12px\">" + cells + "</div>" + wasLine +
     (lockNote ? "<p class=\"" + (lockWarn ? "error" : "small dim") + "\" id=\"fLockNote\"" + (lockWarn ? " role=\"alert\"" : "") + " style=\"margin:10px 0 0;font-size:13px\">" +
       (lockChip ? "<span class=\"tag\" id=\"fNonTradingChip\">" + esc(lockChip) + "</span> " : "") + esc(lockNote) + "</p>" : "");
 }
@@ -2441,7 +2453,9 @@ function renderForm(hasTx) {
   }
   var cur = formState.ticker === "FBTC" ? "CAD" : "USD";
   var isBtc = formState.ticker === "BTC";
-  var h = "<form class=\"card\" id=\"txForm\"><h2 class=\"display\" id=\"formH\" tabindex=\"-1\" style=\"font-size:16px;margin:0\">Add trade</h2>";
+  var ed = editingNow();
+  var h = "<form class=\"card\" id=\"txForm\"" + (ed ? " data-editing=\"" + ed.id + "\"" : "") + "><h2 class=\"display\" id=\"formH\" tabindex=\"-1\" style=\"font-size:16px;margin:0\">" + (ed ? "Edit trade" : "Add trade") + "</h2>";
+  if (ed) h += "<p class=\"small dim\" id=\"fEditWas\" style=\"margin:6px 0 0;overflow-wrap:anywhere\">Was: " + esc(ed.was) + "</p>";
   h += "<p class=\"small dim\" style=\"margin:16px 0 0\">Asset</p><div class=\"seg seg3\" role=\"group\" aria-label=\"Asset\" style=\"margin-top:6px\">";
   ["IBIT", "FBTC", "BTC"].forEach(function (t) {
     h += "<button type=\"button\" data-ticker=\"" + t + "\" aria-pressed=\"" + (formState.ticker === t) + "\">" + t + " ·\u00a0" + (t === "FBTC" ? "CAD" : "USD") + "</button>";
@@ -2466,8 +2480,9 @@ function renderForm(hasTx) {
   h += "<div id=\"fPreview\" role=\"status\" aria-label=\"Trade preview\" style=\"margin-top:16px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);padding:12px 16px\"></div>";
   if (formState.formError) h += "<p class=\"error\" role=\"alert\" style=\"margin:12px 0 0\">" + esc(formState.formError) + "</p>";
   h += "<div style=\"display:flex;gap:8px;margin-top:16px\">" +
-    "<button type=\"submit\" class=\"btn-accent\" style=\"flex:1;padding:10px\">Save " + formState.side + "</button>";
-  if (hasTx) h += "<button type=\"button\" class=\"btn-ghost\" id=\"closeFormBtn\">Close</button>";
+    "<button type=\"submit\" class=\"btn-accent\" style=\"flex:1;padding:10px\">" + (ed ? "Save changes" : "Save " + formState.side) + "</button>";
+  if (ed) h += "<button type=\"button\" class=\"btn-ghost\" id=\"cancelEditBtn\">Cancel</button>";
+  else if (hasTx) h += "<button type=\"button\" class=\"btn-ghost\" id=\"closeFormBtn\">Close</button>";
   h += "</div></form>";
   // The same form with the same typed values is left in place, so the
   // field being typed in keeps its focus (and a phone's keyboard stays up)
@@ -2510,11 +2525,13 @@ function renderForm(hasTx) {
   });
   var closeBtn = $("closeFormBtn");
   if (closeBtn) closeBtn.addEventListener("click", function () { formState.open = false; renderForm(hasTx); refocusForm("#openFormBtn"); });
+  var cancelEdit = $("cancelEditBtn");
+  if (cancelEdit) cancelEdit.addEventListener("click", function () { var id = formState.edit && formState.edit.id; endTradeEdit(); render(); focusRowMenu(id); });
   var updatePreview = function () {
     var pv = $("fPreview");
     if (!pv) return;
     // A preview error never blocks typing or Save.
-    try { pv.innerHTML = previewHtml(formState.ticker, formState.account, formState.side, $("fShares").value, $("fPrice").value, $("fDate").value); }
+    try { pv.innerHTML = previewHtml(formState.ticker, formState.account, formState.side, $("fShares").value, $("fPrice").value, $("fDate").value, editingNow() ? editingNow().id : null); }
     catch (e) { pv.innerHTML = "<p class=\"small dim\" style=\"margin:0\">Preview unavailable — the trade can still be saved.</p>"; if (window.console) console.error(e); }
   };
   previewRefresh = updatePreview;
@@ -2537,6 +2554,8 @@ function renderForm(hasTx) {
     if (problem) return fail(problem);
 
     if (note.length > 120) return fail("Keep the note to 120 characters or fewer.");
+    var editing = editingNow();
+    if (editing) return saveTradeEdit(editing, { ticker: formState.ticker, side: formState.side, shares: shares, price: price, tradedOn: date, note: note ? note : null, account: formState.account }, fail);
     var txs = activeTxs().slice();
     var candidate = { id: nextId(txs), ticker: formState.ticker, side: formState.side, shares: shares, price: price, tradedOn: date, note: note ? note : null, account: formState.account };
     if (candidate.side === "buy" && (isBtc || lockPath(date, candidate.ticker) === "live")) {
@@ -2641,6 +2660,121 @@ function findTx(id) { var row = null; activeTxs().forEach(function (t) { if (t.i
 // What makes a trade the same trade: an id can be reused for another
 // (after an import or a delete in another tab).
 function tradeKey(t) { return [t.ticker, t.side, t.shares, t.price, t.tradedOn, t.account, t.note].join("|"); }
+/* Edit trade: a saved trade's asset, account, side, amount, price, date
+   and note change through the Add trade form, with its checks and its
+   preview, and the trade keeps its id. Its BTC is never typed. A buy
+   whose asset and trade date stay the same keeps its lock's BTC per
+   share and USD/CAD rate — the lock's own formula with the same prices —
+   so the new amount scales its BTC and amount × price scales its USD
+   cost, and a manual (Edit ₿) amount keeps its BTC per share too. A new
+   asset or date, or a sell made a buy, drops the lock: the buy locks
+   again from its own trade-date prices, as a new buy would. */
+var EDIT_UNCOVERED = "That change would leave a later sell with nothing to cover it. Change or delete that sell first.";
+var EDIT_CHANGED = "This trade was changed or deleted in another tab while you were editing it, so these changes can't be saved. Press Cancel, then open Edit trade again.";
+function editedTrade(old, f) {
+  var row = Object.assign({}, old, { ticker: f.ticker, side: f.side, shares: f.shares, price: f.price, tradedOn: f.tradedOn, note: f.note == null ? null : f.note, account: f.account == null ? null : f.account });
+  delete row.btcQty; delete row.costUsd; delete row.impliedBtcPrice; delete row.lockSource; delete row.lockFrom;
+  if (row.side !== "buy") return row;
+  if (row.ticker === "BTC") { row.btcQty = row.shares; row.costUsd = row.shares * row.price; row.impliedBtcPrice = row.price; return row; }
+  if (old.side !== "buy" || old.ticker !== row.ticker || old.tradedOn !== row.tradedOn || !lockNumOk(old.btcQty) || !lockNumOk(old.costUsd)) return row;
+  var sameAmount = row.shares === old.shares, sameCost = sameAmount && row.price === old.price;
+  var q = sameAmount ? old.btcQty : old.btcQty / old.shares * row.shares;
+  var c = sameCost ? old.costUsd : old.costUsd / (old.shares * old.price) * (row.shares * row.price);
+  // A lock the loader would call impossible is never made (it locks again instead).
+  if (!lockNumOk(q) || !lockNumOk(c) || q < HARD_MIN || c < HARD_MIN || q > BTC_CAP || c > COST_CAP) return row;
+  row.btcQty = q; row.costUsd = c;
+  if (!sameCost) row.impliedBtcPrice = c / q;
+  else if (old.impliedBtcPrice != null) row.impliedBtcPrice = old.impliedBtcPrice;
+  if (old.lockSource != null) row.lockSource = old.lockSource;
+  if (old.lockFrom != null) row.lockFrom = old.lockFrom;
+  return row;
+}
+// What a kept lock does, for the preview.
+function keptLockNote(old, row) {
+  var e0 = old.costUsd / old.btcQty, e1 = row.costUsd / row.btcQty;
+  return "Same asset and trade date, so the BTC per share stays " + num(row.btcQty / row.shares, 8) + (old.lockSource === "manual" ? " (the amount you set)" : "") +
+    ": BTC " + btcFmt(old.btcQty) + (nearlyEqual(row.btcQty, old.btcQty) ? "" : " \u2192 " + btcFmt(row.btcQty)) +
+    ", entry " + money(e0, "USD") + (nearlyEqual(e1, e0) ? "" : " \u2192 " + money(e1, "USD")) + " per\u00a0BTC.";
+}
+/* The funding check for an edit: no sell may become uncovered. Names the
+   edited sell when it is the one left short. */
+function editUncoveredText(before, after, id) {
+  try { assertNoNewUncovered(before, after); return null; }
+  catch (e) {
+    var now = uncoveredSells(after)[id];
+    return now && !uncoveredSells(before)[id] ? (accountOf(now.t) || "Untagged") + ": " + shortText(now.t.ticker, now.held, now.t.tradedOn) : EDIT_UNCOVERED;
+  }
+}
+function tradeSummary(t) {
+  var cur = t.ticker === "FBTC" ? "CAD" : "USD";
+  return (t.side === "buy" ? "Buy" : "Sell") + " " + t.ticker + " \u00b7\u00a0" + amountFmt(t.shares, t.ticker === "BTC") + " @\u00a0" + money(t.price, cur) +
+    " \u00b7\u00a0" + t.tradedOn + " \u00b7\u00a0" + (accountOf(t) || "Untagged") + (t.note ? " \u00b7\u00a0" + t.note : "");
+}
+function editingNow() { return formState.edit && formState.edit.mode === mode ? formState.edit : null; }
+/* Opening an edit puts the trade in the form; what was in the Add trade
+   form (asset, account, side, typed text) comes back after Save or Cancel. */
+function openTradeEdit(id) {
+  var tx = findTx(id);
+  if (!tx) return;
+  var cur = editingNow();
+  var prev = cur ? cur.prev : { open: formState.open, ticker: formState.ticker, account: formState.account, side: formState.side, draft: formState.draft };
+  formState.edit = { id: tx.id, mode: mode, key: tradeKey(tx), was: tradeSummary(tx), prev: prev };
+  formState.open = true; formState.ticker = tx.ticker; formState.account = accountOf(tx); formState.side = tx.side;
+  formState.draft = { shares: plainNum(tx.shares), price: plainNum(tx.price), date: tx.tradedOn, note: tx.note || "" };
+  formState.formError = null;
+  closeRowMenus();
+  render();
+  refocusForm("#formH");
+}
+function endTradeEdit() {
+  var ed = formState.edit;
+  formState.edit = null;
+  if (!ed) return;
+  formState.open = ed.prev.open; formState.ticker = ed.prev.ticker; formState.account = ed.prev.account; formState.side = ed.prev.side;
+  formState.draft = ed.prev.draft; formState.formError = null;
+}
+function focusRowMenu(id) {
+  var b = id != null ? $("txList").querySelector("[data-menu=\"" + id + "\"]") : null;
+  if (b) b.focus(); else refocusForm("#openFormBtn");
+}
+/* Save changes: the form's checks have passed. The trade must still be
+   the one that was opened (another tab may have changed or deleted it). */
+function saveTradeEdit(ed, f, fail) {
+  var txs = activeTxs(), old = findTx(ed.id);
+  if (!old || tradeKey(old) !== ed.key) return fail(EDIT_CHANGED, "#cancelEditBtn");
+  var row = editedTrade(old, f);
+  if (tradeKey(row) === tradeKey(old)) { endTradeEdit(); render(); focusRowMenu(old.id); return; }
+  // Unlocked, it locks as a new buy would: a wallet buy already has; an
+  // ETF buy dated today during market hours locks from fresh live quotes,
+  // any other from its trade-date close (lockPending, below).
+  if (row.side === "buy" && row.btcQty == null && lockPath(row.tradedOn, row.ticker) === "live") {
+    var lock = lockFromQuotes(row.ticker, row.shares, row.price);
+    if (lock) { row.btcQty = lock.btcQty; row.costUsd = lock.costUsd; row.impliedBtcPrice = lock.impliedBtcPrice; row.lockSource = "live"; }
+  }
+  var changed = txs.map(function (t) { return t.id === old.id ? row : t; });
+  var problem = editUncoveredText(txs, changed, old.id);
+  if (problem) return fail(problem);
+  if (mode === "demo") demoTxs = changed; else realTxs = changed;
+  if (!persistActive() && lastSaveConflict) {
+    // Another tab saved first: the latest data is now shown, and the
+    // edit stays open to save on top of it if its trade is unchanged.
+    var now = findTx(ed.id);
+    formState.formError = now && tradeKey(now) === ed.key
+      ? "Another tab changed your data a moment ago, so this change was not saved yet. The latest data is shown now — press Save changes again to save it."
+      : EDIT_CHANGED;
+    render();
+    return;
+  }
+  if (row.ticker !== old.ticker || row.side !== old.side || row.shares !== old.shares || row.price !== old.price || row.tradedOn !== old.tradedOn) {
+    delete lockStatus[mode + "|" + old.id]; delete lockCheck[mode + "|" + old.id];
+  }
+  endTradeEdit();
+  formState.savedAt = Date.now();
+  formState.lastSaved = { id: old.id, mode: mode };
+  render();
+  focusRowMenu(old.id);
+  lockPending();
+}
 function manualCostUsd(tx) {
   if (tx.costUsd != null) return Promise.resolve(tx.costUsd);
   if (tx.ticker === "IBIT") return Promise.resolve(tx.shares * tx.price);
@@ -2768,7 +2902,7 @@ function renderTxs(data) {
     sorted.forEach(function (tx, i) {
       var f = data.fixedById[tx.id];
       if (i < HISTORY_SHOWN || tx.id === saved || rowMenuOpen(tx.id) ||
-        (tx.side === "buy" && tx.ticker !== "BTC" && !(f && f.btcQty != null))) shownIds[tx.id] = true;
+        (tx.side === "buy" && tx.ticker !== "BTC" && !(f && f.btcQty != null)) || (editingNow() && editingNow().id === tx.id)) shownIds[tx.id] = true;
     });
   }
   var h = "", month = null;
@@ -2800,12 +2934,14 @@ function renderTxs(data) {
       if (tx.lockSource === "prevClose" && tx.lockFrom) chips += "<span class=\"tag\" title=\"" + esc(LOCK_TITLES.prevClose) + "\">" + esc(nonTradingText(tx.lockFrom)) + "</span>";
     }
     if (tx.side === "buy" && !isBtc && f.btcQty == null) chips += "<span class=\"tag tag-warn\">" + esc(lockStatusText(tx)) + "</span>";
+    if (editingNow() && editingNow().id === tx.id) chips += "<span class=\"tag\" data-editing-row=\"" + tx.id + "\">Editing above</span>";
     if (chips) h += "<p class=\"tx-chips\">" + chips + "</p>";
     var pcInfo = tx.side === "buy" && !isBtc && f.btcQty == null && lockStatus[mode + "|" + tx.id] === "priceCheck" ? lockCheck[mode + "|" + tx.id] : null;
     if (pcInfo) h += "<p class=\"small\" data-price-check=\"" + tx.id + "\" style=\"margin:4px 0 0;padding-left:50px;color:var(--warn);overflow-wrap:anywhere\">" + esc(priceCheckText(tx.ticker, tx.price, pcInfo)) + "</p>";
     if (open) {
       h += "<div class=\"tx-actions\" id=\"txm-" + tx.id + "\" role=\"group\" aria-label=\"Actions for " + esc(what) + "\">";
-      // Edit ₿ opens in place of its own button, at the top of the menu.
+      h += "<button type=\"button\" class=\"tx-act\" data-edit-open=\"" + tx.id + "\">Edit trade</button>";
+      // Edit ₿ opens in place of its own button, under Edit trade.
       if (meOpen) h += manualEditHtml(tx, formState.manualEdit);
       else if (tx.side === "buy" && !isBtc) h += "<button type=\"button\" class=\"tx-act\" data-me-open=\"" + tx.id + "\">Edit &#8383; amount</button>";
       var shown = ptOpen ? formState.pendingTag.account : accountOf(tx);
@@ -2949,6 +3085,9 @@ function renderTxs(data) {
       render();
       refocus("[data-menu=\"" + pt.id + "\"]");
     });
+  });
+  list.querySelectorAll("[data-edit-open]").forEach(function (b) {
+    b.addEventListener("click", function () { openTradeEdit(Number(b.getAttribute("data-edit-open"))); });
   });
   bindManualEdit();
   if (typing && $("meInput")) { var mi = $("meInput"); mi.focus(); try { mi.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text field here */ } }
@@ -3197,7 +3336,7 @@ function clearAllData() {
   formState.open = null; formState.ticker = "IBIT"; formState.account = null; formState.side = "buy";
   formState.confirmingDeleteId = null; formState.deleteError = null; formState.formError = null;
   formState.tagErrorId = null; formState.tagError = null; formState.pendingTag = null; formState.manualEdit = null; formState.draft = null;
-  formState.menuId = null;
+  formState.menuId = null; formState.edit = null;
   backupNudgeArmed = false; backupHeld = null;
   closeClearConfirm();
   render();
@@ -3228,7 +3367,7 @@ $("clearDoBtn").addEventListener("click", function () {
    ledger: a pending import, the typed trade, open confirmations. */
 function afterModeSwitch() {
   clearPendingImport();
-  formState.open = null; formState.confirmingDeleteId = null; formState.formError = null; formState.draft = null; formState.manualEdit = null;
+  formState.open = null; formState.confirmingDeleteId = null; formState.formError = null; formState.draft = null; formState.manualEdit = null; formState.edit = null;
   closeRowMenus();
   render();
   window.scrollTo(0, 0); // show the banner and the summary, not the bottom of the page
@@ -3543,6 +3682,7 @@ $("importFile").addEventListener("change", function () {
       // prices now (and on each refresh until they can be).
       lockPending();
       box.style.display = "none";
+      endTradeEdit();
       formState.open = null;
       render();
     });
@@ -3652,6 +3792,11 @@ function applyStorageChange(key, newValue) {
   if (modeChanged || (formState.pendingTag && gone(formState.pendingTag.id))) { formState.pendingTag = null; formState.tagErrorId = null; formState.tagError = null; }
   if (modeChanged || (formState.manualEdit && gone(formState.manualEdit.id))) formState.manualEdit = null;
   if (modeChanged || (formState.menuId != null && gone(formState.menuId))) formState.menuId = null;
+  if (formState.edit) {
+    var edRow = modeChanged ? null : findTx(formState.edit.id);
+    if (modeChanged) formState.edit = null;
+    else if (!edRow || tradeKey(edRow) !== formState.edit.key) formState.formError = EDIT_CHANGED;
+  }
   if (modeChanged) clearPendingImport();
   if (ev.key == null || (ev.newValue == null && ev.key === LS.real)) { storageIssue = null; damagedRaw = {}; $("storageBanner").style.display = "none"; }
   render();

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1e222d">
+<meta name="theme-color" content="#17261e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BTC Holdings">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>BTC Holdings — Standalone Tracker</title>
 <!--
@@ -49,31 +49,41 @@
 <!-- The fonts load without blocking: a font host that hangs (weak signal,
      a captive portal) held back every script below, so the app never
      started. Until they arrive, the system fonts show. -->
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&family=Karla:wght@400;500;600;700&family=Young+Serif&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   :root {
     color-scheme: dark;
-    /* Adjusted cyan/plum palette, dark only (chosen by the user). */
-    --bg: #1e222d;
-    --surface: #2a2e39;
-    --surface-2: #363c4e;
-    --text: #e8eaf2;
-    --dim: #a7acb9;
-    --border: #434857;
-    /* Outlines of fields and outlined buttons: 4.0:1 on --surface, 3.3:1 on
-       --surface-2, 4.7:1 on --bg. WCAG 1.4.11 asks 3:1 for the edge that
-       shows where a field is; buttons match, so no control looks fainter
-       than another. --border (1.5:1 and 1.2:1) is for card edges and rules. */
-    --control-border: #868c9c;
-    --accent: #f5a623;
-    --accent-ink: #1e222d;
-    --cyan: #4fc3d9;
-    --warn: #f0b64c;
-    --gain: #6fd3e3;
-    --loss: #cf96bf;
-    --danger: #c0392b;
-    --danger-ink: #e69e93;
-    --radius: 16px;
+    /* Evergreen (round 20, chosen by the owner): deep vintage green, beige
+       text, muted colours, dark only. */
+    --bg: #17261e;
+    --surface: #1e2f26;
+    --surface-2: #26392e;
+    --sunk: #132019;            /* inside a field, under a confirm box */
+    --text: #ece3cc;
+    --dim: #b2ab95;
+    --border: #2f4438;
+    /* Outlines of fields and outlined buttons: 4.5:1 on --bg, 4.0:1 on
+       --surface, 3.5:1 on --surface-2, 4.8:1 on --sunk. WCAG 1.4.11 asks 3:1
+       for the edge that shows where a field is; buttons match, so no control
+       looks fainter than another. --border is for card edges and rules. */
+    --control-border: #8c8a74;
+    --accent: #d6b46c;          /* soft brass: BTC amounts and the main action */
+    --accent-press: #c29f58;
+    --accent-ink: #17261e;
+    --cyan: #ece3cc;            /* the "selected" role: a beige fill */
+    --warn: #d6b46c;
+    --gain: #b3cfa0;            /* pale sage */
+    --gain-mark: #86a477;       /* its arrow, a shade deeper */
+    --loss: #e3a487;            /* dusty terracotta */
+    --loss-mark: #c08268;
+    --btc-mark: #a8925e;        /* the ₿ sign, a deeper brass than its amount */
+    --danger: #9e4334;
+    --danger-press: #8a392c;
+    --danger-ink: #eaa898;
+    --radius: 12px;
+    --num: "Azeret Mono", "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    --serif: "Young Serif", Georgia, serif;
+    --sans: "Karla", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -177,7 +187,7 @@
   @supports (-webkit-touch-callout: none) {
     .tx-acct select {
       -webkit-appearance: none; appearance: none; height: 44px; padding: 0 32px 0 10px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a7acb9' stroke-width='1.5'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23b2ab95' stroke-width='1.5'/%3E%3C/svg%3E");
       background-repeat: no-repeat; background-position: right 12px center; background-size: 10px 6px;
     }
   }
@@ -251,6 +261,94 @@
   .pill-side { display:inline-flex; justify-content:center; width:42px; flex:none; border:1px solid; border-radius:999px; padding:4px 2px; font-family:"IBM Plex Mono",monospace; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
   a { color: var(--cyan); }
   .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
+  /* ---- Round 20: the Evergreen look. Later rules here win over the ones above. ---- */
+  html { background: var(--bg); }
+  body { font-family: var(--sans); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums lining-nums; }
+  /* A faint paper grain: one small tile, drawn once and repeated. */
+  body, .card { background-image: url("data:image/png;base64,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"); background-repeat: repeat; background-size: 96px 96px; }
+  .mono, table.hold, .detail dd, dl.stats dd, .tx-line, .tx-amt { font-variant-numeric: tabular-nums lining-nums; }
+  /* Square, even figures where numbers are large; IBM Plex Mono (narrower) for small ones. */
+  .sum-val, .field input { font-family: var(--num); letter-spacing: -.01em; }
+  .sum-val { font-size: 17px; font-weight: 500; }
+  .display { font-family: var(--serif); font-weight: 400; letter-spacing: 0; }
+  h2.display { font-size: 22px; }
+  .topbar { padding-top: 22px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+  .topbar h1 { font-size: 22px; font-weight: 400; }
+  #refreshBtn { color: var(--text); border-color: var(--control-border); font-family: var(--sans); font-weight: 600; }
+  /* Summary: no frame; the figure carries it. */
+  .panel-held { border: 0; border-radius: 0; background: transparent; padding: 20px 0 6px; }
+  #heroBtc { font-family: var(--num); font-size: clamp(34px, 11.5vw, 48px); font-weight: 500; letter-spacing: -.03em; line-height: 1.05; }
+  .stat-label, .label { font-family: var(--sans); text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; color: var(--dim); }
+  h3.month { font-family: var(--serif); text-transform: none; letter-spacing: 0; font-size: 16px; font-weight: 400; color: var(--text); }
+  /* Cards: a soft tone and a hairline. */
+  .card { border: 1px solid var(--border); border-radius: var(--radius); background-color: var(--surface); padding: 18px; box-shadow: inset 0 1px 0 rgba(236,227,204,.035); }
+  .detail { border-radius: 10px; }
+  table.hold tfoot th, table.hold tfoot td { border-top-color: var(--control-border); }
+  table.hold thead th { font-family: var(--sans); font-size: 12px; letter-spacing: 0; text-transform: none; }
+  table.hold td .num-sub { text-align: right; }
+  .hold-tk { font-family: var(--sans); font-size: 15px; }
+  .hold-sub { font-family: var(--sans); font-size: 11px; }
+  .hold-pick { transition: background-color .12s; }
+  .hold-pick:active { background: var(--surface-2); }
+  .hold-pick[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--accent); }
+  .hold-pick[aria-pressed="true"] .hold-tk { color: var(--text); }
+  .distbar { height: 6px; border-radius: 3px; gap: 3px; }
+  /* Small labels: quiet text, no capsules. */
+  .tag { border: 0; border-radius: 0; padding: 0; font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--dim); }
+  .tag-live { color: var(--gain); }
+  .tag-demo { color: var(--accent); border: 0; }
+  .tag-warn { background: transparent; color: var(--warn); }
+  [data-editing-row] { color: var(--text); font-style: italic; font-weight: 500; }
+  #demoBanner { border: 1px solid var(--border); background-color: var(--surface); }
+  .chip-held { display: inline; border: 0; border-radius: 0; padding: 0; font-size: 12px; font-weight: 500; }
+  .chip-sub { color: var(--dim); }
+  .pill-side { width: 46px; border-radius: 8px; font-family: var(--sans); font-size: 12px; letter-spacing: 0; text-transform: capitalize; }
+  /* History: the trade total in its own right-hand column. */
+  .tx-sub { display: flex; align-items: baseline; gap: 10px; }
+  .tx-meta { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .tx-amt { flex: none; margin-left: auto; text-align: right; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; color: var(--text); white-space: nowrap; }
+  /* Gains and losses. No "+" on a gain; "−" stays on a loss. The arrow is a
+     separate, smaller mark in a deeper tone, with a gap, so it never reads as
+     part of the number. A second line (a percent under a value) has none. */
+  .gain::before, .loss::before { display: inline-block; font-size: .6em; margin-right: .45em; vertical-align: .14em; font-family: var(--sans); }
+  .gain::before { content: "\25B2"; content: "\25B2" / "up "; color: var(--gain-mark); }
+  .loss::before { content: "\25BC"; content: "\25BC" / ""; color: var(--loss-mark); }
+  .num-sub .gain::before, .num-sub .loss::before, .dd-sub .gain::before, .dd-sub .loss::before,
+  .sum-val + .sum-val .gain::before, .sum-val + .sum-val .loss::before { content: none; }
+  /* The ₿ sign: smaller and a deeper brass than the amount it marks. */
+  .btc-sym { font-size: .84em; color: var(--btc-mark); margin-right: .08em; font-weight: 400; }
+  #heroBtc .btc-sym { font-size: .56em; vertical-align: .32em; margin-right: -.4em; }
+  /* Buttons: one look per role, a pressed look for each, the same corners. */
+  .btn-accent, .btn-ghost, .btn-danger, .btn-danger-ghost, .tx-act, .seg button, .tx-menu-btn, .datebox { border-radius: 10px; }
+  .btn-accent, .btn-ghost, .btn-danger, .btn-danger-ghost, .tx-act, .seg button, .tx-menu-btn { transition: background-color .12s, border-color .12s, color .12s, transform .06s; }
+  .btn-accent { font-family: var(--sans); font-weight: 700; }
+  .btn-accent:active:not(:disabled) { background: var(--accent-press); transform: translateY(1px); }
+  .btn-ghost, .tx-act { font-weight: 500; }
+  .btn-ghost:active:not(:disabled), .tx-act:active, .tx-menu-btn:active { background: var(--surface-2); border-color: var(--text); transform: translateY(1px); }
+  .tx-act { font-size: 15px; }
+  .btn-danger { color: #fbeee9; }
+  .btn-danger:active:not(:disabled) { background: var(--danger-press); transform: translateY(1px); }
+  .btn-danger-ghost:active:not(:disabled), .tx-act-danger:active { background: rgba(234,168,152,.1); }
+  button:disabled { opacity: .42; }
+  /* Choices: outlined when free, filled beige when chosen. */
+  .seg button { font-family: var(--sans); font-size: 14px; font-weight: 600; }
+  .seg button:active { background: var(--surface-2); }
+  .seg button[aria-pressed="true"]:active { background: var(--cyan); }
+  /* Fields: a slightly sunk well, a brass edge while typing. */
+  .field input, .tx-acct select, .datebox { border-radius: 10px; background-color: var(--sunk); }
+  .field input:focus, .tx-acct select:focus, .datebox:focus-within { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(214,180,108,.22); }
+  @supports (-webkit-touch-callout: none) { .datebox input[type="date"] { background: transparent; } }
+  input::placeholder { color: #8f8a76; }
+  /* Menus and confirmations. */
+  .tx-actions { padding: 12px; border-radius: 12px; background: var(--surface-2); }
+  .tx-box, #clearConfirm { border-radius: 10px; background: var(--sunk); border: 1px solid var(--danger-ink); }
+  #clearConfirm { border-width: 2px; }
+  #fPreview { background: var(--sunk) !important; border-radius: 10px !important; }
+  a { color: var(--text); text-decoration-color: var(--accent); }
+  /* Narrow phones (320 px): the table and the History totals stay compact. */
+  @media (max-width: 360px) { .hold-tk { font-size: 13px; } table.hold thead th { font-size: 11px; } .tx-amt { font-size: 12px; } h2.display { font-size: 20px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; transform: none !important; } }
 </style>
 </head>
 <body>
@@ -303,7 +401,7 @@
       <span style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px"><span class="stat-label" id="heroScope">BTC held</span><span id="heroPending" style="display:contents"></span></span>
       <span class="small dim mono" id="heroLiveTime"></span>
     </div>
-    <p class="display" id="heroBtc" style="margin:10px 0 0;font-size:40px;line-height:1.1;font-weight:700;letter-spacing:-.02em;color:var(--accent)">…</p>
+    <p class="display" id="heroBtc" style="margin:10px 0 0;color:var(--accent)">…</p>
     <div id="heroHeldNote"></div>
     <div id="heroWorth"></div>
     <section aria-label="Market prices" class="mono market">
@@ -320,26 +418,26 @@
 
   <!-- Holdings: one row per asset, with a details panel -->
   <section aria-labelledby="holdingsH" class="card" id="holdingsSection" style="display:none;margin-top:20px">
-    <h2 class="display" id="holdingsH" style="font-size:14px;margin:0">Holdings</h2>
+    <h2 class="display" id="holdingsH" style="margin:0">Holdings</h2>
     <div id="distBody"></div>
     <div id="positions"></div>
   </section>
 
   <!-- Accounts: how the holdings split across accounts (two or more) -->
   <section aria-labelledby="accountsH" class="card" id="accountsSection" style="display:none;margin-top:20px">
-    <h2 class="display" id="accountsH" style="font-size:14px;margin:0">Accounts</h2>
+    <h2 class="display" id="accountsH" style="margin:0">Accounts</h2>
     <div id="accountsBody"></div>
   </section>
 
   <!-- History: trades by month, newest first; each row's ⋯ menu holds Edit trade, Edit ₿, the account and Delete -->
   <section aria-labelledby="historyH" class="card" id="txSection" style="display:none;margin-top:20px">
-    <h2 class="display" id="historyH" tabindex="-1" style="font-size:14px;margin:0">History</h2>
+    <h2 class="display" id="historyH" tabindex="-1" style="margin:0">History</h2>
     <div id="txList"></div>
   </section>
 
   <!-- Your data -->
   <section aria-label="Your data" class="card" style="margin-top:20px">
-    <h2 class="display" style="font-size:14px;margin:0">Your data</h2>
+    <h2 class="display" style="margin:0">Your data</h2>
     <p class="dim" style="font-size:14px;margin:8px 0 0">
       Stored only in this browser. Demo shows sample trades; yours stay untouched.
     </p>
@@ -2000,13 +2098,13 @@ function pnlHtml(value) {
   if (value == null) return "<span>—</span>";
   // A value that rounds to zero is flat, not a loss (matches pctFmt).
   var flat = Math.round(value * 100) / 100 === 0;
-  return "<span class=\"" + (flat ? "" : value > 0 ? "gain" : "loss") + "\">" + pctFmt(value) + "</span>";
+  return "<span class=\"" + (flat ? "" : value > 0 ? "gain" : "loss") + "\">" + pctFmt(value).replace(/^\+/, "") + "</span>";
 }
 // Colour class for a P&L amount already rounded to cents: zero is plain.
 function pnlCls(c) { return c > 0 ? "gain" : c < 0 ? "loss" : ""; }
 function staleBadge(label) { return "<span class=\"badge\">" + label + "</span>"; }
 // A signed amount in its gain or loss colour (plain when it rounds to zero).
-function pnlMoneyHtml(v, cur, cls) { return "<span class=\"" + (cls ? cls + " " : "") + pnlCls(cents0(v)) + "\">" + esc(signedMoney(v, cur)) + "</span>"; }
+function pnlMoneyHtml(v, cur, cls) { return "<span class=\"" + (cls ? cls + " " : "") + pnlCls(cents0(v)) + "\">" + esc(signedMoney(v, cur).replace(/^\+/, "")) + "</span>"; }
 // After a section's heading in the demo.
 function demoTag() { return mode === "demo" ? " <span class=\"tag tag-demo\">Demo</span>" : ""; }
 
@@ -2454,7 +2552,7 @@ function renderForm(hasTx) {
   var cur = formState.ticker === "FBTC" ? "CAD" : "USD";
   var isBtc = formState.ticker === "BTC";
   var ed = editingNow();
-  var h = "<form class=\"card\" id=\"txForm\"" + (ed ? " data-editing=\"" + ed.id + "\"" : "") + "><h2 class=\"display\" id=\"formH\" tabindex=\"-1\" style=\"font-size:16px;margin:0\">" + (ed ? "Edit trade" : "Add trade") + "</h2>";
+  var h = "<form class=\"card\" id=\"txForm\"" + (ed ? " data-editing=\"" + ed.id + "\"" : "") + "><h2 class=\"display\" id=\"formH\" tabindex=\"-1\" style=\"margin:0\">" + (ed ? "Edit trade" : "Add trade") + "</h2>";
   if (ed) h += "<p class=\"small dim\" id=\"fEditWas\" style=\"margin:6px 0 0;overflow-wrap:anywhere\">Was: " + esc(ed.was) + "</p>";
   h += "<p class=\"small dim\" style=\"margin:16px 0 0\">Asset</p><div class=\"seg seg3\" role=\"group\" aria-label=\"Asset\" style=\"margin-top:6px\">";
   ["IBIT", "FBTC", "BTC"].forEach(function (t) {
@@ -2928,14 +3026,14 @@ function renderTxs(data) {
     h += "<li><div class=\"tx-main\">" +
       "<span class=\"pill-side\" style=\"color:var(--text);border-color:var(--dim)\">" + tx.side + "</span>" +
       "<div style=\"flex:1;min-width:0\"><p class=\"mono tx-line\" style=\"margin:0;font-size:14px;overflow-wrap:anywhere\">" + esc(lineShown) + "</p>" +
-      "<p class=\"small dim\" style=\"margin:2px 0 0;overflow-wrap:anywhere\">" + esc(shortDate(tx.tradedOn)) + " &middot;&nbsp;" + esc(accountOf(tx) || "Untagged") +
-      (tx.note ? " &middot;&nbsp;" + esc(tx.note) : "") + " &middot;&nbsp;" + esc(money(tx.shares * tx.price, cur)) + "</p></div>" +
+      "<p class=\"small dim tx-sub\" style=\"margin:2px 0 0\"><span class=\"tx-meta\">" + esc(shortDate(tx.tradedOn)) + " &middot;&nbsp;" + esc(accountOf(tx) || "Untagged") +
+      (tx.note ? " &middot;&nbsp;" + esc(tx.note) : "") + "<span class=\"sr-only\"> &middot;</span></span> <span class=\"tx-amt\">" + esc(money(tx.shares * tx.price, cur)) + "</span></p></div>" +
       "<button type=\"button\" class=\"tx-menu-btn\" data-menu=\"" + tx.id + "\" aria-expanded=\"" + open + "\"" + (open ? " aria-controls=\"txm-" + tx.id + "\"" : "") +
       " aria-label=\"More actions for " + esc(what) + "\">" + DOTS_SVG + "</button></div>";
     // Status stays on the row itself, never hidden in the menu.
     var chips = "";
     if (tx.side === "buy" && !isBtc && f.btcQty != null && f.btcPriceOnDate != null) {
-      chips += "<span class=\"chip-held\" title=\"" + esc(LOCK_TITLES[tx.lockSource] || "Locked when entered (earlier version)") + "\">&#9670; " + esc(btcFmt(f.btcQty)) + " &middot;&nbsp;Entry " + esc(money(f.btcPriceOnDate, "USD")) + (tx.lockSource === "manual" ? " &middot;&nbsp;Manual" : "") + "</span>";
+      chips += "<span class=\"chip-held\" title=\"" + esc(LOCK_TITLES[tx.lockSource] || "Locked when entered (earlier version)") + "\">" + esc(btcFmt(f.btcQty)) + "<span class=\"chip-sub\"> &middot;&nbsp;Entry " + esc(money(f.btcPriceOnDate, "USD")) + (tx.lockSource === "manual" ? " &middot;&nbsp;Manual" : "") + "</span></span>";
       if (tx.lockSource === "prevClose" && tx.lockFrom) chips += "<span class=\"tag\" title=\"" + esc(LOCK_TITLES.prevClose) + "\">" + esc(nonTradingText(tx.lockFrom)) + "</span>";
     }
     if (tx.side === "buy" && !isBtc && f.btcQty == null) chips += "<span class=\"tag tag-warn\">" + esc(lockStatusText(tx)) + "</span>";
@@ -3151,8 +3249,8 @@ $("txList").addEventListener("keydown", function (ev) {
 });
 
 /* Distribution — each holding's share of the total live worth (USD),
-   in mid-tone cyan / mauve / gold. */
-var SLICE_COLORS = { IBIT: "#6cc7da", FBTC: "#a65f9c", BTC: "#dd8f0a" };
+   in beige / sage / brass. */
+var SLICE_COLORS = { IBIT: "#ece3cc", FBTC: "#8f9e7d", BTC: "#d6b46c" };
 
 function renderDist(data) {
   var body = $("distBody");
@@ -3743,6 +3841,36 @@ $("storageExportBtn").addEventListener("click", exportDamaged);
 $("storageForgetBtn").addEventListener("click", forgetSetAside);
 $("storageClearBtn").addEventListener("click", openClearConfirm);
 armBackupNudge();
+/* The ₿ sign is drawn smaller and in a deeper brass than its amount (round
+   20). Each sign in the page's text gets a span; the text is unchanged, so
+   copying, screen readers and the checks read the same. Table headings,
+   labels, lists in pickers and hidden text keep it plain. */
+var BTC_SIGN_SKIP = "option, select, textarea, th, dt, .sr-only, .btc-sym, script, style";
+function markBtcSign(t) {
+  var p = t.parentNode;
+  if (!p || p.nodeType !== 1 || t.nodeValue.indexOf("\u20BF") < 0 || (p.closest && p.closest(BTC_SIGN_SKIP))) return;
+  var parts = t.nodeValue.split("\u20BF"), f = document.createDocumentFragment();
+  for (var i = 0; i < parts.length; i++) {
+    if (i) { var sp = document.createElement("span"); sp.className = "btc-sym"; sp.textContent = "\u20BF"; f.appendChild(sp); }
+    if (parts[i]) f.appendChild(document.createTextNode(parts[i]));
+  }
+  p.replaceChild(f, t);
+}
+function markBtcSigns(root) {
+  if (!root) return;
+  if (root.nodeType === 3) { markBtcSign(root); return; }
+  if (root.nodeType !== 1 || !document.createTreeWalker) return;
+  var w = document.createTreeWalker(root, 4, null), n, found = [];
+  while ((n = w.nextNode())) if (n.nodeValue.indexOf("\u20BF") >= 0) found.push(n);
+  for (var i = 0; i < found.length; i++) markBtcSign(found[i]);
+}
+markBtcSigns(document.body);
+if (window.MutationObserver) new MutationObserver(function (recs) {
+  for (var i = 0; i < recs.length; i++) {
+    if (recs[i].type === "characterData") markBtcSigns(recs[i].target);
+    else for (var j = 0; j < recs[i].addedNodes.length; j++) markBtcSigns(recs[i].addedNodes[j]);
+  }
+}).observe(document.body, { childList: true, subtree: true, characterData: true });
 render();
 showStorageBanner();
 refreshAll();

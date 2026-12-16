@@ -349,6 +349,14 @@
   /* Narrow phones (320 px): the table and the History totals stay compact. */
   @media (max-width: 360px) { .hold-tk { font-size: 13px; } table.hold thead th { font-size: 11px; } .tx-amt { font-size: 12px; } h2.display { font-size: 20px; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; transform: none !important; } }
+  /* Round 20b: words in the text font, figures in the figure fonts. */
+  .txt, .market .dim, #fxAsOf, #heroLiveTime, table.acct td.acct-out { font-family: var(--sans); }
+  #fNote, #fDate, #clearTyped { font-family: var(--sans); letter-spacing: 0; }
+  /* Table warnings: plain warning text under the dash, like every other warning. */
+  .badge { margin-left: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--warn); font-family: var(--sans); font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; vertical-align: baseline; }
+  .badge-sm { display: block; margin: 2px 0 0; font-size: 11px; font-weight: 500; line-height: 1.25; white-space: normal; }
+  #heroBtc.hero-none { color: var(--dim) !important; }
+  #heroLiveTime:not(:empty)::before { content: "\00B7"; content: "\00B7" / ""; margin-right: 8px; }
 </style>
 </head>
 <body>
@@ -397,9 +405,9 @@
 
   <!-- Summary: BTC held (fixed at purchase), its difference since purchase, worth and profit today -->
   <section aria-label="Summary" class="panel-held" id="summary" style="margin-top:16px">
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
-      <span style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px"><span class="stat-label" id="heroScope">BTC held</span><span id="heroPending" style="display:contents"></span></span>
-      <span class="small dim mono" id="heroLiveTime"></span>
+    <div class="hero-head" style="display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:baseline;gap:4px 8px">
+      <span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px"><span class="stat-label" id="heroScope">BTC held</span><span id="heroPending" style="display:contents"></span></span>
+      <span class="small dim" id="heroLiveTime"></span>
     </div>
     <p class="display" id="heroBtc" style="margin:10px 0 0;color:var(--accent)">…</p>
     <div id="heroHeldNote"></div>
@@ -2163,7 +2171,7 @@ function closeRowMenus() {
 function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw, editId) {
   var cur = ticker === "FBTC" ? "CAD" : "USD";
   var isBtc = ticker === "BTC";
-  var head = "<div style=\"display:flex;align-items:baseline;justify-content:space-between;gap:8px\">" +
+  var head = "<div style=\"display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:2px 10px\">" +
     "<p class=\"stat-label\" style=\"margin:0\">Preview</p>" +
     "<p class=\"small dim\" style=\"margin:0\">" + esc(account || "Untagged") + " ·\u00a0" + (side === "buy" && !isBtc ? "BTC at trade-date prices" : "at current prices") + "</p></div>";
   var comma = commaProblem(sharesRaw, priceRaw);
@@ -2238,7 +2246,7 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw, editId
     var own = computePositionMath(bucket.slice(0, at + 1)).realizedPnlNative - computePositionMath(bucket.slice(0, at)).realizedPnlNative;
     cells += stat("Proceeds", esc(money(s * p, cur)));
     cells += stat("Realized P&L", pnlMoneyHtml(own, cur) + (Math.abs(realized - own) >= 0.005 ? "<span class=\"small dim\" style=\"display:block;font-size:11px;margin-top:2px\">later sells " + esc(signedMoney(realized - own, cur)) + "</span>" : ""));
-    cells += stat("New avg cost", held1 > 1e-9 ? esc(money(b1.avgCost, cur)) : "Position closed");
+    cells += stat("New avg cost", held1 > 1e-9 ? esc(money(b1.avgCost, cur)) : "<span class=\"txt\">Position closed</span>");
   }
   cells += stat("BTC held after ·\u00a0" + ticker, esc(btcFmt(bucketBtc)), true);
   cells += stat("Total BTC held", esc(btcFmt(after.totals.btcEquivalent)), true);
@@ -2321,6 +2329,7 @@ function renderHero(data, hasTx) {
   $("summary").classList.toggle("empty", !hasTx);
   $("heroScope").textContent = hasTx ? "BTC held" : "Prices";
   $("heroBtc").textContent = hasTx ? btcFmt(t.btcEquivalent) : "—";
+  $("heroBtc").classList.toggle("hero-none", !hasTx || t.btcEquivalent == null);
   var pending = t.btcEquivalent == null && hasTx;
   $("heroPending").innerHTML = (mode === "demo" ? "<span class=\"tag tag-demo\">Demo</span>" : "") +
     (pending ? "<span class=\"tag tag-warn\">! Not yet available</span>" : "");
@@ -2334,7 +2343,7 @@ function renderHero(data, hasTx) {
   // price move (that is in the market strip). Nothing held: no line.
   var worthLine = "", note = "";
   if (hasTx && anyHeld) {
-    worthLine = "<span class=\"dim\">Now worth</span> " + esc(btcFmt(t.btcValueLive)) +
+    worthLine = "<span class=\"dim txt\">Now worth</span> " + esc(btcFmt(t.btcValueLive)) +
       (t.btcBasisPnlPct != null ? " (" + pnlHtml(t.btcBasisPnlPct) + ")" : "");
     if (t.btcEquivalent == null && t.btcValueLive != null) {
       var early = activeTxs().some(function (x) { return x.side === "buy" && x.btcQty == null && beforeFund(x.ticker, x.tradedOn); });
@@ -2352,13 +2361,13 @@ function renderHero(data, hasTx) {
   var profit = (!hasTx || !anyHeld || t.unrealizedPnlUsd == null) ? "—"
     : pnlMoneyHtml(t.unrealizedPnlUsd, "USD");
   var entry = t.avgBtcEntryPriceUsd != null ? esc(money(t.avgBtcEntryPriceUsd, "USD"))
-    : (hasTx && anyHeld && t.btcEquivalent == null ? "<span style=\"font-size:13px\">— &middot;&nbsp;Not yet available</span>" : "—");
+    : (hasTx && anyHeld && t.btcEquivalent == null ? "<span style=\"font-size:13px\">— &middot;&nbsp;<span class=\"txt\">Not yet available</span></span>" : "—");
   var realized = (hasTx && t.realizedPnlUsd != null && cents0(t.realizedPnlUsd) !== 0)
     ? pnlMoneyHtml(t.realizedPnlUsd, "USD") : "—";
   $("heroWorth").innerHTML = "<div class=\"sum-grid\">" +
     stat("Worth &middot;&nbsp;USD", esc(money(hasTx ? t.valueUsd : null, "USD")), hasTx ? "<span class=\"dim\">" + esc(money(t.valueCad, "CAD")) + "</span>" : "") +
     stat("Profit &middot;&nbsp;USD", profit, hasTx && anyHeld && t.unrealizedPnlUsd != null ? pnlHtml(t.unrealizedPnlPct) : "") +
-    stat("Avg entry", entry, t.avgBtcEntryPriceUsd != null ? "<span class=\"dim\">per BTC</span>" : "") +
+    stat("Avg entry", entry, t.avgBtcEntryPriceUsd != null ? "<span class=\"dim txt\">per BTC</span>" : "") +
     stat("Realized &middot;&nbsp;USD", realized, "") +
     "</div>";
 }
@@ -2411,10 +2420,10 @@ function holdingDetail(p, data) {
     item("Price now &middot;&nbsp;live", esc(money(p.currentPrice, cur)) + (isBtc ? btcViaHtml() : " " + pnlHtml(p.priceChangePercent)) + (quoteStale(p.ticker) ? staleBadge("stale") : "")) +
     // BTC's average entry is its average price, just above; its worth in
     // BTC is its amount.
-    (isBtc ? "" : p.avgBtcEntryPriceUsd != null ? item("Avg entry", esc(money(p.avgBtcEntryPriceUsd, "USD")), "per BTC")
-      : item("Avg entry", "—", p.btcEquivalent == null ? "Not yet available" : "")) +
+    (isBtc ? "" : p.avgBtcEntryPriceUsd != null ? item("Avg entry", esc(money(p.avgBtcEntryPriceUsd, "USD")), "<span class=\"txt\">per BTC</span>")
+      : item("Avg entry", "—", p.btcEquivalent == null ? "<span class=\"txt\">Not yet available</span>" : "")) +
     (isBtc ? "" : item("Worth in &#8383; now", esc(btcFmt(p.btcValueLive)),
-      p.btcBasisPnlPct != null ? pnlHtml(p.btcBasisPnlPct) + " vs &#8383; held" : p.btcEquivalent == null ? "Change not yet available" : "")) +
+      p.btcBasisPnlPct != null ? pnlHtml(p.btcBasisPnlPct) + " <span class=\"txt\">vs &#8383; held</span>" : p.btcEquivalent == null ? "<span class=\"txt\">Change not yet available</span>" : "")) +
     item("Worth &middot;&nbsp;CAD", esc(money(inCad ? p.marketValueNative : p.marketValueCad, "CAD"))) +
     (inCad ? item("Profit &middot;&nbsp;CAD", p.unrealizedPnlNative == null ? "—" : pnlMoneyHtml(p.unrealizedPnlNative, cur) + " " + pnlHtml(p.unrealizedPnlPct)) : "") +
     item("Realized", cents0(p.realizedPnlNative) !== 0 ? pnlMoneyHtml(p.realizedPnlNative, cur) : "—") +
@@ -2460,7 +2469,7 @@ function renderHoldings(data, txs) {
     h += "<ul class=\"closed\" aria-label=\"Closed positions\">" + closed.map(function (p) {
       var r = cents0(p.realizedPnlNative);
       return "<li><span class=\"mono\"><strong>" + p.ticker + "</strong> <span class=\"small dim\">" + esc(holdAccounts(data, txs, p.ticker, false)) + " &middot;&nbsp;Closed</span></span>" +
-        "<span class=\"mono\"><span class=\"small dim\">Realized</span> " + (r !== 0 ? pnlMoneyHtml(p.realizedPnlNative, p.currency) : "—") + "</span></li>";
+        "<span class=\"mono\"><span class=\"small dim txt\">Realized</span> " + (r !== 0 ? pnlMoneyHtml(p.realizedPnlNative, p.currency) : "—") + "</span></li>";
     }).join("") + "</ul>";
   }
   $("positions").innerHTML = h;
@@ -2497,9 +2506,9 @@ function renderAccounts(data) {
   // something) and its realized result (when it has one).
   function line(name, t, held) {
     var parts = [];
-    if (held) parts.push("Avg entry " + esc(t.avgBtcEntryPriceUsd != null ? money(t.avgBtcEntryPriceUsd, "USD") : "—"));
-    if (t.realizedPnlUsd == null) parts.push("Realized —");
-    else if (cents0(t.realizedPnlUsd) !== 0) parts.push("Realized " + pnlMoneyHtml(t.realizedPnlUsd, "USD"));
+    if (held) parts.push("<span class=\"txt\">Avg entry</span> " + esc(t.avgBtcEntryPriceUsd != null ? money(t.avgBtcEntryPriceUsd, "USD") : "—"));
+    if (t.realizedPnlUsd == null) parts.push("<span class=\"txt\">Realized</span> —");
+    else if (cents0(t.realizedPnlUsd) !== 0) parts.push("<span class=\"txt\">Realized</span> " + pnlMoneyHtml(t.realizedPnlUsd, "USD"));
     // Each part stays whole; a wrapped line starts with its "·", never ends with it.
     return parts.length ? "<tr class=\"acct-more\"><td colspan=\"4\" class=\"acct-line\"><span class=\"sr-only\">" + esc(name) + ": </span>" +
       parts.map(function (x, i) { return "<span class=\"nw\">" + (i ? "&middot; " : "") + x + "</span>"; }).join(" ") + "</td></tr>" : "";

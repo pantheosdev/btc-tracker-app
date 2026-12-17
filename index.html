@@ -318,9 +318,12 @@
   .loss::before { content: "\25BC"; content: "\25BC" / ""; color: var(--loss-mark); }
   .num-sub .gain::before, .num-sub .loss::before, .dd-sub .gain::before, .dd-sub .loss::before,
   .sum-val + .sum-val .gain::before, .sum-val + .sum-val .loss::before { content: none; }
-  /* The ₿ sign: smaller and a deeper brass than the amount it marks. */
-  .btc-sym { font-size: .84em; color: var(--btc-mark); margin-right: .08em; font-weight: 400; }
-  #heroBtc .btc-sym { font-size: .56em; vertical-align: .32em; margin-right: -.4em; }
+  /* The ₿ sign: a little smaller and a deeper brass than the amount it marks,
+     with the normal space before the amount (round 21c). */
+  .btc-sym { font-size: .92em; color: var(--btc-mark); margin-right: .02em; font-weight: 500; }
+  /* Big BTC held figure: the sign at .7 of the figure, its top level with the
+     digits' tops, a small clear gap before them, no line height of its own. */
+  #heroBtc .btc-sym { font-size: .7em; vertical-align: .3em; line-height: 0; margin-right: -.19em; }
   /* Buttons: one look per role, a pressed look for each, the same corners. */
   .btn-accent, .btn-ghost, .btn-danger, .btn-danger-ghost, .tx-act, .seg button, .tx-menu-btn, .datebox { border-radius: 10px; }
   .btn-accent, .btn-ghost, .btn-danger, .btn-danger-ghost, .tx-act, .seg button, .tx-menu-btn { transition: background-color .12s, border-color .12s, color .12s, transform .06s; }

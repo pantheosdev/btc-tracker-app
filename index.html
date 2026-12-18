@@ -350,6 +350,15 @@
   .tx-box, #clearConfirm { border-radius: 10px; background: var(--sunk); border: 1px solid var(--danger-ink); }
   #clearConfirm { border-width: 2px; }
   #fPreview { background: var(--sunk) !important; border-radius: 10px !important; }
+  /* Round 22: Your data. A question is one framed block: the question, at most
+     one short line, then its two buttons side by side, the same size. */
+  .confirm { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--sunk); border: 1px solid var(--control-border); }
+  #clearConfirm { padding: 12px 14px; }
+  .confirm-q { display: block; margin: 0; font-size: 16px; font-weight: 600; color: var(--text); }
+  .confirm-body { display: block; margin: 4px 0 0; font-size: 14px; color: var(--dim); }
+  .confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .confirm-actions button { flex: 1 1 0; min-width: max-content; max-width: 220px; }
+  #clearBlock { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
   a { color: var(--text); text-decoration-color: var(--accent); }
   /* Narrow phones (320 px): the table and the History totals stay compact. */
   @media (max-width: 360px) { .hold-tk { font-size: 13px; } table.hold thead th { font-size: 11px; } .tx-amt { font-size: 12px; } h2.display { font-size: 20px; } }
@@ -451,9 +460,7 @@
   <!-- Your data -->
   <section aria-label="Your data" class="card" style="margin-top:20px">
     <h2 class="display" style="margin:0">Your data</h2>
-    <p class="dim" style="font-size:14px;margin:8px 0 0">
-      Stored only in this browser. Demo shows sample trades; yours stay untouched.
-    </p>
+    <p class="dim" style="font-size:14px;margin:6px 0 0">Stored only in this browser.</p>
     <p class="small" id="backupLine" style="display:none;margin:8px 0 0"></p>
     <div class="data-grid">
       <div id="dataActions" style="display:contents">
@@ -463,21 +470,21 @@
       </div>
       <button type="button" class="btn-ghost" id="enterDemoBtn">Demo</button>
     </div>
-    <div id="importConfirm" style="display:none;margin-top:12px"></div>
+    <div id="importConfirm" class="confirm" role="group" aria-labelledby="importWhat" style="display:none"></div>
     <p class="error" id="importError" role="alert" style="display:none;margin:10px 0 0"></p>
-    <div style="margin-top:12px" id="clearBlock">
+    <div id="clearBlock">
       <button type="button" class="btn-danger-ghost" id="clearAllBtn" aria-expanded="false" aria-controls="clearConfirm">Clear all data…</button>
-      <div id="clearConfirm" role="group" aria-label="Confirm clearing all data">
-        <p style="margin:0;font-size:14px"><strong>Erase everything?</strong></p>
-        <p class="small dim" style="margin:6px 0 0">This permanently deletes your trades, the demo, saved prices, locked BTC figures, damaged-data backups, the last-backup date and any pending import from this browser. It can't be undone — Export first if you want a copy.</p>
-        <label class="field" style="display:block;margin-top:10px"><span class="small dim">Type CLEAR to enable the button</span>
+      <div id="clearConfirm" class="confirm" role="group" aria-label="Confirm clearing all data">
+        <p class="confirm-q">Erase everything?</p>
+        <p class="confirm-body">Deletes all trades and saved data in this browser. It can't be undone.</p>
+        <label class="field" style="display:block;margin-top:10px"><span class="small dim">Type CLEAR to confirm</span>
           <input id="clearTyped" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Type CLEAR to confirm clearing all data"></label>
-        <div class="row-actions" style="margin-top:10px">
-          <button type="button" class="btn-danger" id="clearDoBtn" disabled>Clear everything</button>
+        <div class="confirm-actions">
+          <button type="button" class="btn-danger" id="clearDoBtn" disabled>Erase</button>
           <button type="button" class="btn-ghost" id="clearCancelBtn">Cancel</button>
         </div>
       </div>
-      <p class="small" id="clearDone" role="status" style="display:none;margin:10px 0 0">Everything was cleared. The page is empty and ready for new data.</p>
+      <p class="small" id="clearDone" role="status" style="display:none;margin:10px 0 0">All data cleared.</p>
     </div>
   </section>
   </main>
@@ -3432,6 +3439,7 @@ function closeClearConfirm() {
 }
 function openClearConfirm() {
   $("clearDone").style.display = "none";
+  clearPendingImport(); // one question at a time: opening Erase drops an open import question
   $("clearConfirm").style.display = "block"; $("clearTyped").value = ""; $("clearDoBtn").disabled = true;
   $("clearAllBtn").setAttribute("aria-expanded", "true");
   clearArmedAt = Date.now();
@@ -3625,6 +3633,7 @@ document.addEventListener("visibilitychange", function () {
 
 /* ---------------- export / import ---------------- */
 $("exportBtn").addEventListener("click", function () {
+  $("clearDone").style.display = "none"; // only the current status shows
   askToKeepStorage();
   var payload = {
     app: "btc-holdings-standalone", version: 1, exportedAt: new Date().toISOString(),
@@ -3672,6 +3681,9 @@ $("importFile").addEventListener("change", function () {
   $("importFile").value = "";
   if (!file) return;
   if (mode === "demo") { clearPendingImport(); return; }
+  // Only the current question and status show.
+  $("clearDone").style.display = "none";
+  if ($("clearConfirm").style.display === "block") closeClearConfirm();
   importError(null);
   $("importConfirm").style.display = "none";
   var pick = ++importPick;
@@ -3750,25 +3762,24 @@ $("importFile").addEventListener("change", function () {
     var shownFor = tradesSig(), armedAt = 0;
     var box = $("importConfirm");
     box.style.display = "block";
-    box.innerHTML = "<p id=\"importWhat\" style=\"margin:0;font-size:14px\">Import <strong>" + pendingImport.length + "</strong> trade" + (pendingImport.length === 1 ? "" : "s") + " from that file? " +
-      "This <strong>replaces</strong> your current " + countOf(realTxs.length, "trade") + ". Export a backup first if you are not sure.</p>" +
+    var doLabel = warnings.length ? "Import anyway" : "Import";
+    box.innerHTML = "<p id=\"importWhat\" style=\"margin:0\"><span class=\"confirm-q\">Import " + countOf(pendingImport.length, "trade") + "?</span>" +
+      (realTxs.length ? "<span class=\"confirm-body\">This replaces your " + countOf(realTxs.length, "trade") + ". Export first to keep a copy.</span>" : "") + "</p>" +
       (warnings.length
-        ? "<div class=\"error\" role=\"alert\" style=\"margin:10px 0 0;font-size:14px\"><p style=\"margin:0\">Check " + (warnings.length === 1 ? "this row" : "these rows") +
-          " first. The form wouldn't accept " + (warnings.length === 1 ? "it" : "them") + ", but saved data can hold " + (warnings.length === 1 ? "it" : "them") +
-          " (an older version, or a clock that is behind), so the file is not refused. If you import, " + (warnings.length === 1 ? "it is" : "they are") +
-          " kept as they are; delete or fix " + (warnings.length === 1 ? "it" : "them") + " afterwards if wrong.</p><ul style=\"margin:6px 0 0;padding-left:18px\">" +
+        ? "<div class=\"error\" role=\"alert\" style=\"margin:10px 0 0;font-size:14px\"><p style=\"margin:0\">Check " + (warnings.length === 1 ? "this row. Import keeps it as it is; fix or delete it after." : "these rows. Import keeps them as they are; fix or delete them after.") +
+          "</p><ul style=\"margin:6px 0 0;padding-left:18px\">" +
           warnings.map(function (w) { return "<li style=\"overflow-wrap:anywhere\">" + esc(w) + "</li>"; }).join("") + "</ul></div>"
         : "") +
-      "<div class=\"row-actions\" style=\"margin-top:10px\">" +
-      "<button type=\"button\" class=\"btn-accent\" id=\"importDoBtn\">" + (warnings.length ? "Import anyway — replace my data" : "Replace my data with the file") + "</button>" +
+      "<div class=\"confirm-actions\">" +
+      "<button type=\"button\" class=\"btn-accent\" id=\"importDoBtn\">" + doLabel + "</button>" +
       "<button type=\"button\" class=\"btn-ghost\" id=\"importCancelBtn\">Cancel</button></div>";
     $("importDoBtn").addEventListener("click", function () {
       if (mode === "demo" || !pendingImport) { clearPendingImport(); return; }
       if (Date.now() - armedAt < CONFIRM_ARM_MS) return;
       if (tradesSig() !== shownFor) {
         shownFor = tradesSig(); armedAt = Date.now();
-        $("importWhat").innerHTML = "Your saved trades changed while this was open: you now have <strong>" + countOf(realTxs.length, "trade") +
-          "</strong>, and importing replaces all of them with the file's " + countOf(pendingImport.length, "trade") + ". Press the button again to import, or Cancel.";
+        $("importWhat").innerHTML = "<span class=\"confirm-q\">Your trades changed while this was open: you now have " + countOf(realTxs.length, "trade") + ".</span>" +
+          "<span class=\"confirm-body\">Press " + doLabel + " again to replace them with the file's " + countOf(pendingImport.length, "trade") + ".</span>";
         return;
       }
       realTxs = pendingImport;

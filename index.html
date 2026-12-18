@@ -183,16 +183,20 @@
   .tx-act { min-height: 44px; padding: 0 12px; text-align: left; border-radius: 8px; border: 1px solid var(--control-border); background: transparent; color: var(--text); font-size: 14px; }
   .tx-act-danger { border-color: var(--danger-ink); color: var(--danger-ink); }
   .tx-acct { display: flex; align-items: center; gap: 10px; }
+  .acct-date { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+  @media (max-width: 359px) { .acct-date { grid-template-columns: minmax(0, 1fr); } }
+  .field select { display: block; width: 100%; margin-top: 4px; min-height: 44px; border: 1px solid var(--control-border); border-radius: 8px; background: transparent; color: var(--text); padding: 0 10px; font-size: 16px; }
   .tx-acct select { flex: 1; min-width: 0; min-height: 44px; border: 1px solid var(--control-border); border-radius: 8px; background: transparent; color: var(--text); padding: 0 10px; font-size: 16px; }
-  /* iOS ignores min-height on its own list control too (the picker was about 28 px
-     tall). There it drops iOS's drawing, gets an explicit height, and a drawn
-     chevron in place of iOS's. Tapping it still opens iOS's list. */
-  @supports (-webkit-touch-callout: none) {
-    .tx-acct select {
-      -webkit-appearance: none; appearance: none; height: 44px; padding: 0 32px 0 10px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23b2ab95' stroke-width='1.5'/%3E%3C/svg%3E");
-      background-repeat: no-repeat; background-position: right 12px center; background-size: 10px 6px;
-    }
+  /* Both account lists drop the browser's own drawing on every browser (iOS
+     ignored min-height on its own list, about 28 px tall; other browsers put
+     their arrow about 10 px from the edge). One drawn chevron, in the text
+     colour, sits 14 px in from the right border, like the Date's calendar icon; the text starts 12 px in,
+     like every other field, and 34 px are kept on the right so a name never runs
+     under the chevron. Tapping still opens the device's own list. (Round 23c) */
+  .tx-acct select, .field select {
+    -webkit-appearance: none; appearance: none; height: 44px; padding: 0 34px 0 12px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ece3cc' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center; background-size: 12px 7px;
   }
   .tx-box { border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); padding: 10px 12px; }
   h3.month { margin: 16px 0 6px; font-family: var(--num); font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
@@ -341,8 +345,8 @@
   .seg button:active { background: var(--surface-2); }
   .seg button[aria-pressed="true"]:active { background: var(--cyan); }
   /* Fields: a slightly sunk well, a brass edge while typing. */
-  .field input, .tx-acct select, .datebox { border-radius: 10px; background-color: var(--sunk); }
-  .field input:focus, .tx-acct select:focus, .datebox:focus-within { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(214,180,108,.22); }
+  .field input, .tx-acct select, .field select, .datebox { border-radius: 10px; background-color: var(--sunk); }
+  .field input:focus, .tx-acct select:focus, .field select:focus, .datebox:focus-within { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(214,180,108,.22); }
   @supports (-webkit-touch-callout: none) { .datebox input[type="date"] { background: transparent; } }
   input::placeholder { color: #8f8a76; }
   /* Menus and confirmations. */
@@ -350,6 +354,7 @@
   .tx-box, #clearConfirm { border-radius: 10px; background: var(--sunk); border: 1px solid var(--danger-ink); }
   #clearConfirm { border-width: 2px; }
   #fPreview { background: var(--sunk) !important; border-radius: 10px !important; }
+  #fPreview:empty { padding: 0 !important; border: 0 !important; margin: 0 !important; } /* round 23: no box until there is something to preview */
   /* Round 22: Your data. A question is one framed block: the question, at most
      one short line, then its two buttons side by side, the same size. */
   .confirm { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--sunk); border: 1px solid var(--control-border); }
@@ -412,7 +417,7 @@
   <div id="backupNudge" role="status">
     <p id="backupNudgeText"></p>
     <div class="row-actions">
-      <button type="button" class="btn-ghost" id="nudgeExportBtn">Export backup</button>
+      <button type="button" class="btn-ghost" id="nudgeExportBtn">Export</button>
       <button type="button" class="btn-ghost" id="nudgeLaterBtn">Not now</button>
     </div>
   </div>
@@ -489,7 +494,7 @@
   </section>
   </main>
 
-  <footer class="small dim" style="margin-top:32px;line-height:1.6"><p style="margin:0">Prices from CoinGecko, Coinbase, Bitstamp, TradingView, CNBC and Yahoo&nbsp;Finance. Exchange rate from Frankfurter&nbsp;(ECB).</p></footer>
+  <footer class="small dim" style="margin-top:24px;line-height:1.6"><p style="margin:0">Prices: CoinGecko, Coinbase, Bitstamp, TradingView, CNBC, Yahoo&nbsp;Finance. USD/CAD: Frankfurter&nbsp;(ECB).</p></footer>
 </div>
 <script>
 "use strict";
@@ -889,7 +894,7 @@ function findSetAside() {
       damagedRaw[k] = raw; damagedStored[k] = true; found++;
     });
   } catch (e) { /* storage blocked */ }
-  if (found) noteIssue("Text set aside when saved data was found damaged is still kept in this browser (" + (found === 1 ? "1 copy" : found + " copies") + "): export it to keep it, and delete it here once you no longer need it.");
+  if (found) noteIssue("Damaged data set aside earlier is still in this browser (" + (found === 1 ? "1 copy" : found + " copies") + "). Export it to keep it, then delete it here.");
 }
 findSetAside();
 
@@ -1291,8 +1296,8 @@ function refreshAll() {
     ["BTC", "USDCAD", "IBIT", "FBTC"].forEach(function (k, i) { feedState.failed[k] = results[i] instanceof Error; });
     var failed = results.filter(function (r) { return r instanceof Error; }).length;
     feedState.lastError = failed === 4
-      ? "Prices could not be loaded — check your connection and tap Refresh. Showing the last known values, if any."
-      : (failed > 0 ? "Some prices could not be updated just now; the ones on screen may be from an earlier check." : null);
+      ? "Prices didn't load. Check your connection and tap Refresh."
+      : (failed > 0 ? "Some prices didn't update; those shown may be older." : null);
     lockPending();
     persistCache();
   }).catch(function (e) {
@@ -1318,10 +1323,7 @@ function shortText(ticker, held, date) {
   var heldText = ticker === "BTC"
     ? (held !== 0 && Math.abs(held) < 0.0000005 ? held.toFixed(8) : held.toFixed(6)) + " BTC"
     : Number(held.toFixed(6)) + " shares of " + ticker;
-  var tail = ticker === "BTC"
-    ? "A sell can only use Bitcoin bought on or before its own date."
-    : "A sell can only use shares bought on or before its own date.";
-  return "That sell isn't covered: only " + heldText + " were held on " + date + ". " + tail;
+  return "That sell isn't covered: only " + heldText + " were held on " + date + ".";
 }
 /* Sells not covered by the buys before them in their own ticker and
    account, by id. Saved data and "Import anyway" can hold such a sell
@@ -1377,7 +1379,8 @@ function assertAllGroupsFunded(txs) {
     (groups[k] = groups[k] || []).push(t);
   });
   Object.keys(groups).forEach(function (k) {
-    assertSellsFunded(groups[k], groups[k][0].ticker);
+    try { assertSellsFunded(groups[k], groups[k][0].ticker); }
+    catch (e) { e.account = accountOf(groups[k][0]) || "Untagged"; throw e; }
   });
 }
 
@@ -2185,16 +2188,16 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw, editId
   var isBtc = ticker === "BTC";
   var head = "<div style=\"display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:2px 10px\">" +
     "<p class=\"stat-label\" style=\"margin:0\">Preview</p>" +
-    "<p class=\"small dim\" style=\"margin:0\">" + esc(account || "Untagged") + " ·\u00a0" + (side === "buy" && !isBtc ? "BTC at trade-date prices" : "at current prices") + "</p></div>";
+    "<p class=\"small dim\" id=\"fPreviewFor\" style=\"margin:0\">" + esc(account || "Untagged") + "\u00a0" + ticker + "</p></div>";
   var comma = commaProblem(sharesRaw, priceRaw);
   if (comma) return head + (comma === formState.formError ? "" : "<p class=\"error\" role=\"alert\" style=\"margin:8px 0 0;font-size:14px\">" + esc(comma) + "</p>");
   var s = typedNumber(sharesRaw), p = typedNumber(priceRaw);
   if (!sharesRaw || !priceRaw || !isFinite(s) || s <= 0 || !isFinite(p) || p <= 0) {
-    // Nothing to preview yet: one line.
-    return "<p class=\"small dim\" style=\"margin:0\"><span class=\"stat-label\" style=\"display:inline;margin-right:4px\">Preview</span> Enter " + (isBtc ? "an amount" : "shares") + " and a price.</p>";
+    // Nothing to preview yet: no box (round 23).
+    return "";
   }
   if (!isRealDate(dateRaw) || dateRaw > nyToday()) {
-    return head + "<p class=\"small dim\" style=\"margin:8px 0 0\">Pick a trade date (today or earlier) to see the result.</p>";
+    return head + "<p class=\"small dim\" style=\"margin:8px 0 0\">Pick a date, today or earlier.</p>";
   }
   // What Save would refuse is not previewed: the preview gives Save's message.
   var problem = tradeFieldProblem(ticker, s, p, dateRaw);
@@ -2227,6 +2230,7 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw, editId
     try {
       assertNoNewUncovered(txs, withCand);
     } catch (e) {
+      if (e.message === formState.formError) return head;
       return head + "<p class=\"error\" role=\"alert\" style=\"margin:8px 0 0;font-size:14px\">" + esc(account || "Untagged") + ": " + esc(e.message) + "</p>";
     }
   }
@@ -2257,12 +2261,12 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw, editId
     var bucket = withCand.filter(function (t) { return t.ticker === ticker && accountOf(t) === accountOf(candidate); }).sort(byTradeOrder), at = bucket.indexOf(candidate);
     var own = computePositionMath(bucket.slice(0, at + 1)).realizedPnlNative - computePositionMath(bucket.slice(0, at)).realizedPnlNative;
     cells += stat("Proceeds", esc(money(s * p, cur)));
-    cells += stat("Realized P&L", pnlMoneyHtml(own, cur) + (Math.abs(realized - own) >= 0.005 ? "<span class=\"small dim\" style=\"display:block;font-size:11px;margin-top:2px\">later sells " + esc(signedMoney(realized - own, cur)) + "</span>" : ""));
+    cells += stat("Realized P&L", pnlMoneyHtml(own, cur) + (Math.abs(realized - own) >= 0.005 ? "<span class=\"small dim\" style=\"display:block;font-size:11px;margin-top:2px\">later sells " + pnlMoneyHtml(realized - own, cur) + "</span>" : ""));
     cells += stat("New avg cost", held1 > 1e-9 ? esc(money(b1.avgCost, cur)) : "<span class=\"txt\">Position closed</span>");
   }
-  cells += stat("BTC held after ·\u00a0" + ticker, esc(btcFmt(bucketBtc)), true);
-  cells += stat("Total BTC held", esc(btcFmt(after.totals.btcEquivalent)), true);
-  var wasLine = old ? "<p class=\"small dim\" id=\"fEditBefore\" style=\"margin:8px 0 0\">Before this edit: total BTC held " + esc(btcFmt(buildPortfolio(all).totals.btcEquivalent)) + "</p>" : "";
+  cells += stat("BTC held after", esc(btcFmt(bucketBtc)), true);
+  cells += stat("Total BTC held", esc(btcFmt(after.totals.btcEquivalent)) + (old && !nearlyEqual(buildPortfolio(all).totals.btcEquivalent, after.totals.btcEquivalent) ? "<span class=\"small dim\" id=\"fEditBefore\" style=\"display:block;font-size:12px;margin-top:2px\">was " + esc(btcFmt(buildPortfolio(all).totals.btcEquivalent)) + "</span>" : ""), true);
+  var wasLine = "";
   return head + "<div class=\"grid2\" style=\"margin-top:10px;gap:12px\">" + cells + "</div>" + wasLine +
     (lockNote ? "<p class=\"" + (lockWarn ? "error" : "small dim") + "\" id=\"fLockNote\"" + (lockWarn ? " role=\"alert\"" : "") + " style=\"margin:10px 0 0;font-size:13px\">" +
       (lockChip ? "<span class=\"tag\" id=\"fNonTradingChip\">" + esc(lockChip) + "</span> " : "") + esc(lockNote) + "</p>" : "");
@@ -2283,14 +2287,14 @@ function previewLock(ticker, shares, price, iso) {
     var farL = livePriceCheck(ticker, price);
     if (farL) return { lock: null, error: true, note: priceCheckText(ticker, price, farL) + " The buy saves unlocked." };
     var live = lockFromQuotes(ticker, shares, price);
-    return live ? { lock: live, note: "Market open: BTC figures lock from live prices now (ratio " + num(live.ratio, 8) + " BTC per share)." }
-      : { lock: null, note: rateMissing(ticker) ? "Market open: BTC figures lock once a current USD/CAD rate loads."
-        : "Market open: BTC figures lock once fresh live prices load (both quotes within 20 minutes of each other)." };
+    return live ? { lock: live, note: "Market open: locks now from live prices, " + num(live.ratio, 8) + " BTC per share." }
+      : { lock: null, note: rateMissing(ticker) ? "Market open: locks once a current USD/CAD rate loads."
+        : "Market open: locks once fresh live prices load." };
   }
   if (path === "wait") {
     return { lock: null, note: nyParts(Date.now()).minutes < MARKET_OPEN_MIN
-      ? "BTC figures lock from live prices once the market opens, or from the official close after " + finalLabel(ticker, iso) + "."
-      : "BTC figures lock from today's official close after " + finalLabel(ticker, iso) + "." };
+      ? "Locks from live prices at the open, or from the close after " + finalLabel(ticker, iso) + "."
+      : "Locks from today's close after " + finalLabel(ticker, iso) + "." };
   }
   var r = peekHistoricalLock(ticker, shares, price, iso, function () { if (typeof previewRefresh === "function") previewRefresh(); });
   if (r.lock) {
@@ -2322,7 +2326,7 @@ function renderMarket() {
   $("fxRate").textContent = fxQ && fxQ.price != null ? fxQ.price.toFixed(4) : "—";
   $("fxStale").innerHTML = fxQ && (isFxStale(fxQ) || feedState.failed.USDCAD) ? staleBadge("stale rate") : "";
   // The daily rate's own date. The time of the prices is at the top of the summary.
-  $("fxAsOf").textContent = fxQ && fxQ.asOf ? "·\u00a0rate of " + fxRateDateLabel(fxQ.asOf) : "";
+  $("fxAsOf").textContent = fxQ && fxQ.asOf ? "·\u00a0" + fxRateDateLabel(fxQ.asOf) : "";
   var err = $("feedError");
   if (feedState.lastError) { err.style.display = "block"; err.textContent = feedState.lastError; }
   else err.style.display = "none";
@@ -2472,7 +2476,6 @@ function renderHoldings(data, txs) {
         "<td><span class=\"nw\">" + esc(money(t.valueUsd, "USD")) + "</span></td><td>" + profitCell(t.unrealizedPnlUsd, t.unrealizedPnlPct) + "</td></tr></tfoot>";
     }
     h += "</table></div>";
-    if (rows.length >= 2) h += "<p class=\"small dim\" style=\"margin:8px 0 0\">Select an asset to see its details below.</p>";
     h += holdingDetail(rows.filter(function (p) { return p.ticker === sel; })[0], data);
   }
   if (closed.length) {
@@ -2575,17 +2578,13 @@ function renderForm(hasTx) {
   var ed = editingNow();
   var h = "<form class=\"card\" id=\"txForm\"" + (ed ? " data-editing=\"" + ed.id + "\"" : "") + "><h2 class=\"display\" id=\"formH\" tabindex=\"-1\" style=\"margin:0\">" + (ed ? "Edit trade" : "Add trade") + "</h2>";
   if (ed) h += "<p class=\"small dim\" id=\"fEditWas\" style=\"margin:6px 0 0;overflow-wrap:anywhere\">Was: " + esc(ed.was) + "</p>";
-  h += "<p class=\"small dim\" style=\"margin:16px 0 0\">Asset</p><div class=\"seg seg3\" role=\"group\" aria-label=\"Asset\" style=\"margin-top:6px\">";
+  h += "<div class=\"seg seg3\" role=\"group\" aria-label=\"Asset\" style=\"margin-top:14px\">";
   ["IBIT", "FBTC", "BTC"].forEach(function (t) {
-    h += "<button type=\"button\" data-ticker=\"" + t + "\" aria-pressed=\"" + (formState.ticker === t) + "\">" + t + " ·\u00a0" + (t === "FBTC" ? "CAD" : "USD") + "</button>";
+    h += "<button type=\"button\" data-ticker=\"" + t + "\" aria-pressed=\"" + (formState.ticker === t) + "\" aria-label=\"" + t + " (" + (t === "FBTC" ? "CAD" : "USD") + ")\">" + t + "</button>";
   });
   h += "</div>";
-  h += "<p class=\"small dim\" style=\"margin:12px 0 0\">Account</p><div class=\"seg seg3\" role=\"group\" aria-label=\"Account\" style=\"margin-top:6px\">";
-  ACCOUNT_LIST.concat([null]).forEach(function (a) {
-    h += "<button type=\"button\" data-account=\"" + (a || "") + "\" aria-pressed=\"" + (formState.account === a) + "\">" + (a || "Untagged") + "</button>";
-  });
-  h += "</div>";
-  h += "<p class=\"small dim\" style=\"margin:12px 0 0\">Side</p><div class=\"seg\" role=\"group\" aria-label=\"Buy or sell\" style=\"margin-top:6px\">";
+
+  h += "<div class=\"seg\" role=\"group\" aria-label=\"Buy or sell\" style=\"margin-top:16px\">";
   ["buy", "sell"].forEach(function (s) {
     h += "<button type=\"button\" data-side=\"" + s + "\" aria-pressed=\"" + (formState.side === s) + "\" style=\"text-transform:capitalize\">" + s + "</button>";
   });
@@ -2593,11 +2592,15 @@ function renderForm(hasTx) {
   h += "<div class=\"grid2\" style=\"margin-top:12px\">" +
     "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Amount (BTC)" : "Shares") + "</span><input id=\"fShares\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"" + (isBtc ? "0.050000" : "0.0000") + "\" required></label>" +
     "<label class=\"field\"><span class=\"small dim\">" + (isBtc ? "Price per BTC (USD)" : "Price per share (" + cur + ")") + "</span><input id=\"fPrice\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"0.00\" required></label></div>";
-  h += "<div class=\"stack1\" style=\"margin-top:12px\">" +
-    "<label class=\"field\"><span class=\"small dim\">Date</span><span class=\"datebox\"><input id=\"fDate\" type=\"date\" required value=\"" + esc(defaultTradeDate()) + "\"></span></label>" +
-    "<label class=\"field\"><span class=\"small dim\">Note</span><input id=\"fNote\" type=\"text\" maxlength=\"120\" placeholder=\"Optional\"></label></div>";
+  h += "<div class=\"acct-date\"><label class=\"field\" style=\"min-width:0\"><span class=\"small dim\">Account</span><select id=\"fAccount\">";
+  ACCOUNT_LIST.concat([null]).forEach(function (a) {
+    h += "<option value=\"" + (a || "") + "\"" + (formState.account === a ? " selected" : "") + ">" + (a || "Untagged") + "</option>";
+  });
+  h += "</select></label>" +
+    "<label class=\"field\" style=\"min-width:0\"><span class=\"small dim\">Date</span><span class=\"datebox\"><input id=\"fDate\" type=\"date\" required value=\"" + esc(defaultTradeDate()) + "\"></span></label></div>" +
+    "<label class=\"field\" style=\"display:block;margin-top:12px\"><span class=\"small dim\">Note</span><input id=\"fNote\" type=\"text\" maxlength=\"120\" placeholder=\"Optional\"></label>";
   h += "<div id=\"fPreview\" role=\"status\" aria-label=\"Trade preview\" style=\"margin-top:16px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);padding:12px 16px\"></div>";
-  if (formState.formError) h += "<p class=\"error\" role=\"alert\" style=\"margin:12px 0 0\">" + esc(formState.formError) + "</p>";
+  if (formState.formError) h += "<p class=\"error\" id=\"fFormError\" role=\"alert\" style=\"margin:12px 0 0\">" + esc(formState.formError) + "</p>";
   h += "<div style=\"display:flex;gap:8px;margin-top:16px\">" +
     "<button type=\"submit\" class=\"btn-accent\" style=\"flex:1;padding:10px\">" + (ed ? "Save changes" : "Save " + formState.side) + "</button>";
   if (ed) h += "<button type=\"button\" class=\"btn-ghost\" id=\"cancelEditBtn\">Cancel</button>";
@@ -2636,9 +2639,7 @@ function renderForm(hasTx) {
       renderForm(hasTx); refocusForm("[data-ticker=\"" + tk + "\"]");
     });
   });
-  wrap.querySelectorAll("[data-account]").forEach(function (b) {
-    b.addEventListener("click", function () { var a = b.getAttribute("data-account"); formState.account = a || null; renderForm(hasTx); refocusForm("[data-account=\"" + a + "\"]"); });
-  });
+  $("fAccount").addEventListener("change", function () { formState.account = this.value || null; renderForm(hasTx); refocusForm("#fAccount"); });
   wrap.querySelectorAll("[data-side]").forEach(function (b) {
     b.addEventListener("click", function () { var sd = b.getAttribute("data-side"); formState.side = sd; renderForm(hasTx); refocusForm("[data-side=\"" + sd + "\"]"); });
   });
@@ -2654,6 +2655,13 @@ function renderForm(hasTx) {
     catch (e) { pv.innerHTML = "<p class=\"small dim\" style=\"margin:0\">Preview unavailable — the trade can still be saved.</p>"; if (window.console) console.error(e); }
   };
   previewRefresh = updatePreview;
+  ["fShares", "fPrice", "fDate"].forEach(function (id) {
+    $(id).addEventListener("input", function () {
+      if (!formState.formError || /another tab/i.test(formState.formError)) return;
+      formState.formError = null;
+      var fe = $("fFormError"); if (fe) fe.remove();
+    });
+  });
   $("fShares").addEventListener("input", updatePreview);
   $("fPrice").addEventListener("input", updatePreview);
   $("fDate").addEventListener("input", updatePreview);
@@ -2699,7 +2707,7 @@ function renderForm(hasTx) {
     if (!persistActive() && lastSaveConflict) {
       // Another tab saved first: the latest data is now shown and the
       // typed trade is still in the form, ready to save on top of it.
-      if (formState.draft) formState.formError = "Another tab changed your data a moment ago, so this trade was not saved yet. The latest data is shown now — press Save again to add it.";
+      if (formState.draft) formState.formError = "Another tab changed your data, so this trade wasn't saved. Press Save again.";
       render();
       return;
     }
@@ -2757,19 +2765,19 @@ function manualEditHtml(tx, me) {
   var box = "<div class=\"tx-box\">";
   if (me.step === "confirm") {
     var s = me.summary;
-    return box + "<p class=\"small\" style=\"margin:0\">Set this buy's BTC to " + esc(btcFmt(me.btc)) + "? It will be marked Manual and not re-locked from prices:</p>" +
-      "<p class=\"mono\" style=\"font-size:12px;margin:4px 0 0\">This buy " + esc(btcFmt(s.btcBefore)) + " &rarr; " + esc(btcFmt(s.btcAfter)) +
-      " &middot;&nbsp;Entry " + esc(money(s.entryBefore, "USD")) + " &rarr; " + esc(money(s.entryAfter, "USD")) + " per BTC" +
-      " &middot;&nbsp;Total BTC held (all accounts) " + esc(btcFmt(s.totalBefore)) + " &rarr; " + esc(btcFmt(s.totalAfter)) +
-      " &middot;&nbsp;Avg entry (all accounts) " + esc(money(s.avgBefore, "USD")) + " &rarr; " + esc(money(s.avgAfter, "USD")) + "</p>" +
-      (me.changed ? "<p class=\"small\" role=\"status\" style=\"margin:6px 0 0\">These figures changed while this was open — press Apply again to apply them.</p>" : "") +
+    return box + "<p class=\"small\" style=\"margin:0\">Set this buy to " + esc(btcFmt(me.btc)) + "? It becomes Manual and won't re-lock from prices.</p>" +
+      "<p class=\"mono\" style=\"font-size:12px;margin:4px 0 0\">" + ["This buy " + esc(btcFmt(s.btcBefore)) + " &rarr; " + esc(btcFmt(s.btcAfter)),
+        "Entry " + esc(money(s.entryBefore, "USD")) + " &rarr; " + esc(money(s.entryAfter, "USD")) + " per BTC",
+        "Total BTC held " + esc(btcFmt(s.totalBefore)) + " &rarr; " + esc(btcFmt(s.totalAfter)),
+        "Avg entry " + esc(money(s.avgBefore, "USD")) + " &rarr; " + esc(money(s.avgAfter, "USD"))].map(function (x) { return "<span style=\"white-space:nowrap\">" + x + "</span>"; }).join(" &middot; ") + "</p>" +
+      (me.changed ? "<p class=\"small\" role=\"status\" style=\"margin:6px 0 0\">The figures changed. Press Apply again.</p>" : "") +
       "<div style=\"display:flex;gap:8px;margin-top:8px\">" +
       "<button type=\"button\" class=\"btn-accent\" data-me-apply=\"" + tx.id + "\">Apply</button>" +
       "<button type=\"button\" class=\"btn-ghost\" data-me-cancel=\"1\">Cancel</button></div></div>";
   }
   return box + "<label class=\"field\"><span class=\"small dim\">BTC held from this buy</span>" +
     "<input id=\"meInput\" type=\"text\" inputmode=\"decimal\" aria-label=\"BTC held from the " + tx.ticker + " buy on " + tx.tradedOn + "\"" + (me.step === "loading" ? " disabled" : "") + "></label>" +
-    "<p class=\"small dim\" style=\"margin:6px 0 0\">" + (me.step === "loading" ? "Getting USD/CAD for " + esc(tx.tradedOn) + "…" : "The entry price is recomputed as the buy's USD cost ÷ this amount.") + "</p>" +
+    (me.step === "loading" ? "<p class=\"small dim\" style=\"margin:6px 0 0\">Getting USD/CAD for " + esc(tx.tradedOn) + "…</p>" : "") +
     (me.error ? "<p class=\"error\" role=\"alert\" style=\"margin:4px 0 0;font-size:12px\">" + esc(me.error) + "</p>" : "") +
     "<div style=\"display:flex;gap:8px;margin-top:8px\">" +
     "<button type=\"button\" class=\"btn-accent\" data-me-review=\"" + tx.id + "\"" + (me.step === "loading" ? " disabled" : "") + ">Review</button>" +
@@ -2789,7 +2797,7 @@ function tradeKey(t) { return [t.ticker, t.side, t.shares, t.price, t.tradedOn, 
    asset or date, or a sell made a buy, drops the lock: the buy locks
    again from its own trade-date prices, as a new buy would. */
 var EDIT_UNCOVERED = "That change would leave a later sell with nothing to cover it. Change or delete that sell first.";
-var EDIT_CHANGED = "This trade was changed or deleted in another tab while you were editing it, so these changes can't be saved. Press Cancel, then open Edit trade again.";
+var EDIT_CHANGED = "This trade changed in another tab, so these changes can't be saved. Press Cancel, then Edit trade again.";
 function editedTrade(old, f) {
   var row = Object.assign({}, old, { ticker: f.ticker, side: f.side, shares: f.shares, price: f.price, tradedOn: f.tradedOn, note: f.note == null ? null : f.note, account: f.account == null ? null : f.account });
   delete row.btcQty; delete row.costUsd; delete row.impliedBtcPrice; delete row.lockSource; delete row.lockFrom;
@@ -2811,9 +2819,9 @@ function editedTrade(old, f) {
 // What a kept lock does, for the preview.
 function keptLockNote(old, row) {
   var e0 = old.costUsd / old.btcQty, e1 = row.costUsd / row.btcQty;
-  return "Same asset and trade date, so the BTC per share stays " + num(row.btcQty / row.shares, 8) + (old.lockSource === "manual" ? " (the amount you set)" : "") +
-    ": BTC " + btcFmt(old.btcQty) + (nearlyEqual(row.btcQty, old.btcQty) ? "" : " \u2192 " + btcFmt(row.btcQty)) +
-    ", entry " + money(e0, "USD") + (nearlyEqual(e1, e0) ? "" : " \u2192 " + money(e1, "USD")) + " per\u00a0BTC.";
+  var moves = (nearlyEqual(row.btcQty, old.btcQty) ? "" : " BTC " + btcFmt(old.btcQty) + " \u2192 " + btcFmt(row.btcQty) + ".") +
+    (nearlyEqual(e1, e0) ? "" : " Entry " + money(e0, "USD") + " \u2192 " + money(e1, "USD") + " per\u00a0BTC.");
+  return "BTC per share stays " + num(row.btcQty / row.shares, 8) + (old.lockSource === "manual" ? " (the amount you set)" : " (same asset and date)") + "." + moves;
 }
 /* The funding check for an edit: no sell may become uncovered. Names the
    edited sell when it is the one left short. */
@@ -2884,7 +2892,7 @@ function saveTradeEdit(ed, f, fail) {
     // edit stays open to save on top of it if its trade is unchanged.
     var now = findTx(ed.id);
     formState.formError = now && tradeKey(now) === ed.key
-      ? "Another tab changed your data a moment ago, so this change was not saved yet. The latest data is shown now — press Save changes again to save it."
+      ? "Another tab changed your data, so this change wasn't saved. Press Save changes again."
       : EDIT_CHANGED;
     render();
     return;
@@ -3006,7 +3014,16 @@ function manualFigures(tx, v, cost) {
 function sameFigures(shown, now) {
   return Object.keys(now).every(function (k) { return shown[k] === now[k] || (typeof now[k] === "number" && nearlyEqual(shown[k], now[k])); });
 }
-var MOVE_UNCOVERED = "That move would leave a sell in one account without the buys that cover it. Move the buys that fund the sell first, or pick the account those buys are in.";
+var MOVE_UNCOVERED = "That move would leave a sell without the buys that cover it. Move those buys first, or pick their account.";
+// Round 23: a move's confirmation lists only the totals it changes, with no "+" on a gain.
+function moveFigureText(pt) {
+  var plain = function (v) { return signedMoney(v, "USD").replace(/^\+/, ""); };
+  var parts = [];
+  if (!nearlyEqual(pt.btcHeldBefore, pt.btcHeldAfter)) parts.push("BTC held " + esc(btcFmt(pt.btcHeldBefore)) + " &rarr; " + esc(btcFmt(pt.btcHeldAfter)));
+  if (money(pt.avgEntryBefore, "USD") !== money(pt.avgEntryAfter, "USD")) parts.push("Avg entry " + esc(money(pt.avgEntryBefore, "USD")) + " &rarr; " + esc(money(pt.avgEntryAfter, "USD")));
+  if (plain(pt.realizedPnlBefore) !== plain(pt.realizedPnlAfter)) parts.push("Realized " + esc(plain(pt.realizedPnlBefore)) + " &rarr; " + esc(plain(pt.realizedPnlAfter)));
+  return parts.length ? parts.map(function (x) { return "<span style=\"white-space:nowrap\">" + x + "</span>"; }).join(" &middot; ") : "Totals don't change.";
+}
 var DOTS_SVG = "<svg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><circle cx=\"5\" cy=\"12\" r=\"1.8\"></circle><circle cx=\"12\" cy=\"12\" r=\"1.8\"></circle><circle cx=\"19\" cy=\"12\" r=\"1.8\"></circle></svg>";
 
 function renderTxs(data) {
@@ -3080,9 +3097,9 @@ function renderTxs(data) {
         // entry and the realized P&L can move).
         var pt = formState.pendingTag;
         h += "<div class=\"tx-box\">" +
-          "<p class=\"small\" style=\"margin:0\">Move to " + esc(pt.account || "Untagged") + "? This re-attributes which buys fund each sell, so the figures for all accounts can move:</p>" +
-          "<p class=\"mono\" style=\"font-size:12px;margin:4px 0 0\">Avg entry " + esc(money(pt.avgEntryBefore, "USD")) + " &rarr; " + esc(money(pt.avgEntryAfter, "USD")) + " per BTC &middot;&nbsp;BTC held " + esc(btcFmt(pt.btcHeldBefore)) + " &rarr; " + esc(btcFmt(pt.btcHeldAfter)) + " &middot;&nbsp;Realized " + esc(signedMoney(pt.realizedPnlBefore, "USD")) + " &rarr; " + esc(signedMoney(pt.realizedPnlAfter, "USD")) + "</p>" +
-          (pt.changed ? "<p class=\"small\" role=\"status\" style=\"margin:6px 0 0\">These figures changed while this was open — press Move again to apply them.</p>" : "") +
+          "<p class=\"small\" style=\"margin:0\">Move to " + esc(pt.account || "Untagged") + "?" + (moveFigureText(pt) === "Totals don't change." ? "" : " Sells then use other buys, so totals change:") + "</p>" +
+          "<p class=\"mono\" style=\"font-size:12px;margin:4px 0 0\">" + moveFigureText(pt) + "</p>" +
+          (pt.changed ? "<p class=\"small\" role=\"status\" style=\"margin:6px 0 0\">The figures changed. Press Move again.</p>" : "") +
           "<div class=\"row-actions\" style=\"margin-top:8px\">" +
           "<button type=\"button\" class=\"btn-accent\" data-tag-apply=\"" + tx.id + "\" aria-label=\"Move " + tx.ticker + " trade to " + esc(pt.account || "Untagged") + "\">Move</button>" +
           "<button type=\"button\" class=\"btn-ghost\" data-tag-cancel=\"1\">Cancel</button>" +
@@ -3295,8 +3312,8 @@ function showSaveBanner() {
   if (!b) return;
   var failed = Object.keys(saveFailedKeys).length > 0;
   b.style.display = failed || saveConflictNotice ? "block" : "none";
-  if (!failed && saveConflictNotice) document.getElementById("saveBannerText").textContent = "Another tab changed your data a moment ago, so your last change in this tab was not saved. This tab now shows the latest data — make that change again if you still want it.";
-  if (failed) document.getElementById("saveBannerText").textContent = "Not saved. This browser refused to save your latest change (its storage for this page is full or blocked), so it is only on screen and will be gone after a reload. Use Export now to keep a copy, then free some browser storage — this message goes away once a save works.";
+  if (!failed && saveConflictNotice) document.getElementById("saveBannerText").textContent = "Another tab changed your data, so your last change here wasn't saved. Make it again if you still want it.";
+  if (failed) document.getElementById("saveBannerText").textContent = "Not saved: this browser's storage is full or blocked. Your latest change is lost on reload. Export now, then free some storage.";
 }
 function showStorageBanner() {
   if (!storageIssue) return;
@@ -3305,9 +3322,9 @@ function showStorageBanner() {
   var hasRaw = Object.keys(damagedRaw).length > 0;
   $("storageBannerText").textContent = "Saved data was damaged. " + storageIssue +
     (hasRaw ? (Object.keys(damagedRaw).every(function (k) { return damagedStored[k]; })
-      ? " The original saved text was kept as a backup — export it before you change anything if you want a copy."
-      : " The original saved text could not be kept as a backup (this browser's storage for this page is full), so only this tab has it: export it now, before you close the tab or change anything.") : "") +
-    " Everything still works — clear all data to start clean, or keep going with what's left.";
+      ? " The original text was kept: export it before changing anything to keep a copy."
+      : " The original text couldn't be kept (storage full), so only this tab has it: export it now, before closing the tab or changing anything.") : "") +
+    " Everything else still works; to start clean, clear all data.";
   b.style.display = "block";
   $("storageExportBtn").style.display = hasRaw ? "" : "none";
   $("storageForgetBtn").style.display = hasRaw ? "" : "none";
@@ -3423,7 +3440,7 @@ function render() {
   if (box) {
     box.style.display = failed.length ? "block" : "none";
     if (failed.length) $("renderErrorText").textContent = "Part of this page couldn't be drawn: " + failed.join("; ") +
-      ". Your saved data is unchanged, and Add, Export and Clear all still work. Export a copy and report this message.";
+      ". Your saved data is unchanged. Export a copy and report this message.";
   }
 }
 
@@ -3857,7 +3874,12 @@ $("refreshBtn").addEventListener("click", function () { refreshFocus = true; ref
 [["your ledger", realTxs], ["the demo ledger", demoTxs]].forEach(function (pair) {
   if (!pair[1] || !pair[1].length) return;
   try { assertAllGroupsFunded(pair[1].slice().sort(function (a, b) { return a.id - b.id; })); }
-  catch (e) { noteIssue("A saved sell in " + pair[0] + " isn't covered by the buys before it — " + e.message + " Delete or retag that sell."); }
+  catch (e) {
+    var why = String(e.message), lead = "That sell isn't covered: ";
+    var whose = e.account ? "A saved " + e.account + " sell in " : "A saved sell in ";
+    noteIssue(why.indexOf(lead) === 0 ? whose + pair[0] + " isn't covered: " + why.slice(lead.length) + " Delete or retag that sell."
+      : whose + pair[0] + " isn't covered by the buys before it — " + why + " Delete or retag that sell.");
+  }
 });
 /* The banner's buttons are bound once, here. showStorageBanner runs
    again after every save in another tab; binding them there added a

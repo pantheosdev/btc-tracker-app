@@ -73,6 +73,11 @@
     --control-border: #8c8a74;
     --accent: #d6b46c;          /* soft brass: BTC amounts and the main action */
     --accent-press: #c29f58;
+    /* Pressed: outlined buttons and table rows get a light wash that shows on every surface,
+       a filled beige one goes a shade darker, a red outlined one gets a red wash. */
+    --press: rgba(236,227,204,.15);
+    --press-red: rgba(234,168,152,.14);
+    --press-beige: #cfc5ab;
     --accent-ink: #17261e;
     --cyan: #ece3cc;            /* the "selected" role: a beige fill */
     --warn: #d6b46c;
@@ -105,7 +110,7 @@
     padding: 0 max(20px, env(safe-area-inset-right, 0px)) calc(56px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
   button, input, select { font: inherit; min-height: 44px; }
   input { min-width: 0; }
-  button { cursor: pointer; }
+  button { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
   button:disabled { opacity: .5; cursor: default; }
   /* A keyboard focus ring that shows on every surface, in every engine. */
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -274,6 +279,7 @@
 
   /* ---- Round 20: the Evergreen look. Later rules here win over the ones above. ---- */
   html { background: var(--bg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent; /* iOS's grey box; every control has its own pressed look */
     /* Whatever is scrolled into view stops clear of the iPhone's clock and home bar. */
     scroll-padding: calc(env(safe-area-inset-top, 0px) + 8px) 0 calc(env(safe-area-inset-bottom, 0px) + 8px); }
   /* The Home Screen app draws under the iPhone's clock: a strip in the page colour keeps
@@ -303,8 +309,10 @@
   table.hold td .num-sub { text-align: right; }
   .hold-tk { font-family: var(--sans); font-size: 15px; }
   .hold-sub { font-family: var(--sans); font-size: 11px; }
-  .hold-pick { transition: background-color .12s; }
-  .hold-pick:active { background: var(--surface-2); }
+  /* The whole row answers a tap, so the whole row shows it; 50 ms late, so that a scroll that
+     starts on a row doesn't flash it. */
+  table.hold tr:has(.hold-pick) > * { transition: background-color .18s; }
+  table.hold tr:has(.hold-pick):active > * { background: var(--press); transition: background-color 0s .05s; }
   .hold-pick[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--accent); }
   .hold-pick[aria-pressed="true"] .hold-tk { color: var(--text); }
   .distbar { height: 6px; border-radius: 3px; gap: 3px; }
@@ -341,20 +349,27 @@
   #heroBtc .btc-sym { font-size: .7em; vertical-align: .3em; line-height: 0; margin-right: -.19em; }
   /* Buttons: one look per role, a pressed look for each, the same corners. */
   .btn-accent, .btn-ghost, .btn-danger, .btn-danger-ghost, .tx-act, .seg button, .tx-menu-btn, .datebox { border-radius: 10px; }
-  .btn-accent, .btn-ghost, .btn-danger, .btn-danger-ghost, .tx-act, .seg button, .tx-menu-btn { transition: background-color .12s, border-color .12s, color .12s, transform .06s; }
+  .btn-accent, .btn-ghost, .btn-danger, .btn-danger-ghost, .tx-act, .seg button, .tx-menu-btn { line-height: 20px; transition: background-color .18s, border-color .18s, color .12s, transform .12s; }
+  /* Pressed at once, let go softly: a quick tap is shorter than a fade-in. */
+  button:active:not(:disabled) { transition-duration: 0s; }
+  .btn-accent:active:not(:disabled), .btn-ghost:active:not(:disabled), .btn-danger:active:not(:disabled), .btn-danger-ghost:active:not(:disabled), .tx-act:active, .tx-menu-btn:active, .seg button:active { transform: translateY(1px); }
   .btn-accent { font-family: var(--sans); font-weight: 700; }
-  .btn-accent:active:not(:disabled) { background: var(--accent-press); transform: translateY(1px); }
-  .btn-ghost, .tx-act { font-weight: 500; }
-  .btn-ghost:active:not(:disabled), .tx-act:active, .tx-menu-btn:active { background: var(--surface-2); border-color: var(--text); transform: translateY(1px); }
+  .btn-accent:active:not(:disabled) { background: var(--accent-press); }
+  .btn-ghost, .tx-act, .btn-danger-ghost { font-weight: 500; }
+  .btn-ghost:active:not(:disabled), #refreshBtn:active:not(:disabled), .tx-act:active, .tx-menu-btn:active { background: var(--press); border-color: var(--text); }
+  .tx-menu-btn[aria-expanded="true"]:active { background: var(--press-beige); border-color: var(--press-beige); }
   .tx-act { font-size: 15px; }
   .btn-danger { color: #fbeee9; }
-  .btn-danger:active:not(:disabled) { background: var(--danger-press); transform: translateY(1px); }
-  .btn-danger-ghost:active:not(:disabled), .tx-act-danger:active { background: rgba(234,168,152,.1); }
+  .btn-danger:active:not(:disabled) { background: var(--danger-press); }
+  .btn-danger-ghost:active:not(:disabled), .tx-act-danger:active { background: var(--press-red); border-color: var(--danger-ink); }
   button:disabled { opacity: .42; }
+  /* Busy, not unavailable: still easy to read, and the same width as "Refresh". */
+  #refreshBtn { min-width: 106px; }
+  #refreshBtn:disabled { opacity: .7; }
   /* Choices: outlined when free, filled beige when chosen. */
   .seg button { font-family: var(--sans); font-size: 14px; font-weight: 600; }
-  .seg button:active { background: var(--surface-2); }
-  .seg button[aria-pressed="true"]:active { background: var(--cyan); }
+  .seg button:active { background: var(--press); border-color: var(--text); }
+  .seg button[aria-pressed="true"]:active { background: var(--press-beige); border-color: var(--press-beige); }
   /* Fields: a slightly sunk well, a brass edge while typing. */
   .field input, .tx-acct select, .field select { border-radius: 10px; background-color: var(--sunk); }
   .field input[aria-invalid="true"], .datebox:has(input[aria-invalid="true"]) { border-color: var(--danger-ink); }
@@ -1654,7 +1669,8 @@ function lockPath(iso, ticker) {
 /* Historical sources, all reachable straight from a file:// page
    (they answer with CORS headers; only the symbol and dates are sent):
    ETF daily closes — CNBC's chart feed (unadjusted bars; IBIT and the
-   TSX listing FBTC-T), then Yahoo's chart API through the proxies;
+   TSX listing FBTC-T), then the live quote already held (the last two
+   closes only), then Yahoo's chart API through the proxy;
    BTC at 4:00 pm ET — CoinGecko (hourly, last 365 days only), then
    Coinbase and Bitstamp hourly candles (years of history);
    USD/CAD — Frankfurter (ECB) for the date. */
@@ -1682,6 +1698,29 @@ function fetchCnbcCloses(key, iso) {
     if (!Object.keys(out).length) throw new Error("no bars");
     return out;
   });
+}
+/* The last two closes, from the live quote already held; nothing is
+   fetched. Its price is the regular session's, also after hours, so:
+     - its own day's close, when the last trade is from the final 15
+       minutes or later and the quote was fetched an hour after the close;
+     - the trading day before's, from its % change: price / (1 + change).
+       That must come out at a whole cent, or it is not used.
+   A quote dated before 10:00 am, or on a day the exchange is closed, can
+   still carry the day before's price under a new date: it gives neither. */
+var QUOTE_SETTLED_MIN = MARKET_OPEN_MIN + 30, LAST_TRADE_MS = 15 * 60 * 1000;
+function quoteCloses(key) {
+  var q = cache.quotes[key], t = q ? quoteMs(q.asOf) : NaN, out = {};
+  if (isNaN(t)) return out;
+  var at = nyParts(t), day = at.date, shut = function (d) { return isWeekend(d) || knownNonTradingWeekday(key, d) === true; };
+  if (shut(day) || at.minutes < QUOTE_SETTLED_MIN) return out;
+  var close = nyCloseMs(day, key);
+  if (t >= close - LAST_TRADE_MS && quoteMs(q.fetchedAt) >= close + (CLOSE_FINAL_MIN - MARKET_CLOSE_MIN) * 60000) out[day] = q.price;
+  if (typeof q.changePercent === "number" && q.changePercent > -100) {
+    var before = q.price / (1 + q.changePercent / 100), cents = Math.round(before * 100) / 100, prev = isoShift(day, -1);
+    while (shut(prev)) prev = isoShift(prev, -1);
+    if (cents > 0 && Math.abs(before - cents) < 0.0001) out[prev] = cents;
+  }
+  return out;
 }
 function fetchYahooCloses(key, iso) {
   var p1 = Math.floor(Date.parse(isoShift(iso, -10) + "T00:00:00Z") / 1000), p2 = Math.floor(Date.parse(isoShift(iso, 8) + "T00:00:00Z") / 1000);
@@ -1903,6 +1942,7 @@ function etfCloseSlot(key, iso) {
   return function () {
     function pick(bars) { var r = resolveBars(bars, iso, key); if (!r) throw new Error("close not available yet"); return r; }
     return fetchCnbcCloses(key, iso).then(pick)
+      .catch(function () { return pick(quoteCloses(key)); })
       .catch(function () { return fetchYahooCloses(key, iso).then(pick); })
       .then(function (r) { return { ok: true, value: r }; });
   };
@@ -2754,7 +2794,7 @@ function renderForm(hasTx) {
   var wrap = $("formWrap");
   if (!formState.open) {
     lastFormHtml = null;
-    wrap.innerHTML = "<button type=\"button\" class=\"btn-accent\" id=\"openFormBtn\" style=\"width:100%;font-size:16px;padding:12px\">+ Add trade</button>";
+    wrap.innerHTML = "<button type=\"button\" class=\"btn-accent\" id=\"openFormBtn\" style=\"width:100%;font-size:16px;padding:14px\">+ Add trade</button>";
     $("openFormBtn").addEventListener("click", function () { 
       formState.open = true;
       // A trade typed before Close comes back whole, its account included.
@@ -4128,6 +4168,8 @@ $("importFile").addEventListener("change", function () {
 /* ---------------- init ---------------- */
 var refreshFocus = false;
 $("refreshBtn").addEventListener("click", function () { refreshFocus = true; refreshAll(); });
+// iOS shows a button's pressed look only on a page that listens for touches.
+document.addEventListener("touchstart", function () {}, { passive: true });
 // Re-check saved ledgers against the sell-funding rule: an uncovered
 // sell is kept (nothing is deleted) but flagged in the recovery banner.
 [["your ledger", realTxs], ["the demo ledger", demoTxs]].forEach(function (pair) {

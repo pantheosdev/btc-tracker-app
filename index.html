@@ -38,7 +38,7 @@
   USD/CAD) / BTC/USD at that close (4:00 pm America/New_York, 1:00 pm
   on the exchange's half-days) that day. The buy's
   Bitcoin price is its own trade price divided by that ratio. A same-day
-  buy during market hours locks from fresh, in-step live quotes; otherwise
+  buy locks from fresh, in-step live quotes, from 10:00 am on; otherwise
   it waits for the close (final an hour after it: 5 pm ET, 2 pm on a
   half-day). A non-trading day (per
   exchange) locks from the previous trading day's close. Stale or
@@ -304,6 +304,8 @@
   /* Figures: the same font as the words, with tabular, lining digits (round 21). */
   .sum-val, .field input { font-family: var(--num); letter-spacing: -.01em; }
   .sum-val { font-size: 17px; font-weight: 500; }
+  .sum-line { grid-column: 1 / -1; margin: 0; font-size: 13px; } /* the average entry, on one line under the four */
+  .sum-line .sum-val { font-size: 14px; margin: 0 1px; }
   .display { font-family: var(--serif); font-weight: 400; letter-spacing: 0; }
   h2.display { font-size: 22px; }
   .topbar { padding-top: 22px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
@@ -355,10 +357,10 @@
   .chip-sub { color: var(--dim); }
   .pill-side { width: 46px; border-radius: 8px; font-family: var(--sans); font-size: 12px; letter-spacing: 0; text-transform: capitalize; }
   /* History: the trade total in its own right-hand column. */
-  .tx-sub { display: flex; align-items: baseline; gap: 10px; }
+  .tx-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
   .tx-note { margin: 4px 0 0; padding-left: 54px; overflow-wrap: anywhere; }
   table.hold tbody tr:has(.hold-pick) { cursor: pointer; }
-  .tx-meta { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .tx-meta { flex: 1 1 auto; max-width: 100%; overflow-wrap: anywhere; }
   .tx-amt { flex: none; margin-left: auto; text-align: right; font-family: var(--num); font-size: 13px; color: var(--text); white-space: nowrap; }
   /* Gains and losses. No "+" on a gain; "−" stays on a loss. The arrow is a
      separate, smaller mark in a deeper tone, with a gap, so it never reads as
@@ -576,7 +578,7 @@
   </main>
 
   <!-- When this build was published, Toronto time: set by site/publish.sh, never by the page. -->
-  <footer class="small dim" style="margin-top:24px;line-height:1.6"><p id="appUpdated" style="margin:0 0 4px">App updated Dec 26, 9:29 a.m.</p><p style="margin:0">Powered by <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">CoinGecko</a>. Also Coinbase, Bitstamp, TradingView, CNBC, Yahoo&nbsp;Finance. USD/CAD: Frankfurter&nbsp;(ECB). Not financial advice.</p></footer>
+  <footer class="small dim" style="margin-top:24px;line-height:1.6"><p id="appUpdated" style="margin:0 0 4px">App updated Dec 27, 9:34 p.m.</p><p style="margin:0">Powered by <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">CoinGecko</a>. Also Coinbase, Bitstamp, TradingView, CNBC, Yahoo&nbsp;Finance. USD/CAD: Frankfurter&nbsp;(ECB). Not financial advice.</p></footer>
 </div>
 <script>
 "use strict";
@@ -679,6 +681,7 @@ function saveJson(key, value, background) {
   try { localStorage.setItem(key, text); } catch (e) { ok = false; }
   // The trade the form speaks of is in what was just saved.
   if (ok && typeof formState !== "undefined" && formState && formState.saveBad === key) formState.saveBad = null;
+  if (ok && key === LS.real && $("clearDone").className === "error") { $("clearDone").className = "small"; $("clearDone").style.display = "none"; }
   if (ok && isLedgerKey(key)) { lastSeenRaw[key] = text; if (!background) saveConflictNotice = false; }
   if (ok && key === LS.mode) modeRawSeen = text;
   if (ok && key === LS.real && !background) askToKeepStorage();
@@ -720,6 +723,9 @@ var DEMO_SEED_VERSION = 4;
 var ACCOUNT_LIST = ["RRSP", "TFSA", "FHSA", "Margin", "Crypto"];
 // The account the form starts with for an asset.
 function defaultAccount(ticker) { return ticker === "BTC" ? "Crypto" : null; }
+/* An account chosen on purpose stays when the asset changes: any but Untagged
+   and the asset's own default. */
+function accountIsPick(ticker, account) { return account != null && account !== defaultAccount(ticker); }
 /* Smallest amount the form accepts, per asset: 1 satoshi for wallet
    BTC, 0.0001 shares for an ETF (shares are shown with 4 decimals, so
    no accepted amount ever displays as 0.0000). An import lists smaller
@@ -1144,6 +1150,13 @@ function nyCloseMs(iso, ticker) {
   return ticker && isEarlyClose(ticker, iso) ? ms - 3 * 3600000 : ms;
 }
 
+/* UTC instant of midnight, New York time, at the start of a date (the clocks
+   change at 2 am, so that day's midnight is still on the old time). */
+function nyMidnightMs(iso) {
+  var est = Date.parse(iso + "T05:00:00Z");
+  return nyParts(est).minutes === 60 ? est - 3600000 : est;
+}
+
 /* ---------------- staleness ---------------- */
 var STALE_MS = 36 * 60 * 60 * 1000;
 /* A time more than 5 minutes ahead of this computer's clock means one of
@@ -1335,6 +1348,7 @@ function storeQuote(key, price, currency, changePercent, asOf, source, agreed) {
   // one when the held quote is dated (a lagging or cached answer): the
   // newer quote stays, flagged stale once it is old.
   var held = cache.quotes[key], tHeld = held ? quoteMs(held.asOf) : NaN, tNew = quoteMs(asOf);
+  if (TICKERS[key] && key !== "BTC" && tNew < tHeld && price === held.price && tHeld - tNew <= 60000) { held.fetchedAt = new Date().toISOString(); return; } // a fund's same price, its time up to a minute older: confirmed
   if (!isNaN(tHeld) && (isNaN(tNew) || tNew < tHeld)) throw new Error("older " + key + " answer");
   // Nor a price more than 10 times above or below one fetched in the last
   // 24 hours: no fund, BTC or USD/CAD moves that much in a day, and a feed
@@ -1485,10 +1499,12 @@ var TICKERS = {
   BTC: { name: "Bitcoin — held directly, not through a fund", currency: "USD" }
 };
 
+/* The exact amount, to 8 decimals and never rounded up: it can be typed as it is. */
 function heldText(ticker, held) {
-  return ticker === "BTC"
-    ? (held !== 0 && Math.abs(held) < 0.0000005 ? held.toFixed(8) : held.toFixed(6)) + " BTC"
-    : Number(held.toFixed(6)) + " shares of " + ticker;
+  var r = Number(held.toFixed(8));
+  if (r > held + 1e-9) r = Number((r - 1e-8).toFixed(8));
+  var t = r.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
+  return ticker === "BTC" ? t + " BTC" : t + " shares of " + ticker;
 }
 function shortText(ticker, held, date) {
   return "That sell isn't covered: " + (held > 1e-9 ? "only " + heldText(ticker, held) + " were" : "no " + ticker + " was") + " held on " + dateText(date) + ".";
@@ -1661,6 +1677,17 @@ var LIVE_RATIO_BAND = 0.02;
 function liveRatioClose(ticker, ratio) { var u = USUAL_BTC_PER_SHARE[ticker]; return !u || Math.abs(ratio / u - 1) <= LIVE_RATIO_BAND; }
 function ratioUsual(ticker, ratio) { var u = USUAL_BTC_PER_SHARE[ticker]; return !u || (ratio > u * (1 - RATIO_BAND) && ratio < u * (1 + RATIO_BAND)); }
 // A fund buy whose saved BTC amount (not one typed with Edit ₿) isn't near the usual BTC per share.
+/* A fund buy whose saved USD cost can't be its shares x price: the file was changed
+   by hand. IBIT's is exactly that. FBTC's is that divided by a published USD/CAD
+   rate, which has at most 5 decimals and has stayed between 1.13 and 1.63 since
+   the fund began; a corrected price or share count almost never gives one. */
+function costOdd(t) {
+  if (t.side !== "buy" || t.ticker === "BTC" || t.costUsd == null) return false;
+  var r = t.shares * t.price / t.costUsd, q = cache.quotes.USDCAD;
+  if (t.ticker === "IBIT") return Math.abs(r - 1) > 1e-6;
+  if (Math.abs(r * 1e5 - Math.round(r * 1e5)) > 1e-3) return true;
+  return (r < 1.13 || r > 1.63) && !(q && priceRatio(r, q.price) < 1.1);
+}
 function oddLock(t) { return t.side === "buy" && t.ticker !== "BTC" && t.btcQty != null && t.lockSource !== "manual" && !ratioUsual(t.ticker, t.btcQty / t.shares); }
 // A price gap counts the same either way: the larger price over the smaller.
 function priceRatio(price, ref) { return Math.max(price, ref) / Math.min(price, ref); }
@@ -1707,6 +1734,8 @@ function liveCandidate(ticker, shares, price) {
   // Only fresh, same-time live quotes may lock a ratio: anything else
   // leaves the buy unlocked for the trade-date close to lock later.
   if (!liveQuotesInStep(btcQ, etfQ, ticker)) return null;
+  // Before 10:00 am the fund's price can still be yesterday's (see quoteCloses).
+  if (beforeSettled(Math.min(Date.now(), Date.parse(etfQ.asOf)))) return null;
   if (rateMissing(ticker)) return null;
   var lock = lockFromPrices(ticker, shares, price, etfQ.price, btcQ.price, fxQ ? fxQ.price : null);
   if (!lock) return null;
@@ -1742,7 +1771,7 @@ function livePriceCheck(ticker, price) {
      "history" — an earlier date, or today after 5:00 pm ET once the
                  official close is final: fetch the historical prices;
      "live"    — today during market hours (9:30–4:00 ET, Mon–Fri): lock
-                 from live quotes if fresh and in step;
+                 from live quotes if fresh, in step and from 10:00 am on;
      "wait"    — today before the open or between the close and 5:00 pm
                  ET: stay unlocked; a later refresh locks it.
    Whenever prices can't be had the buy stays unlocked and every refresh
@@ -1801,11 +1830,12 @@ function fetchCnbcCloses(key, iso) {
    A quote dated before 10:00 am, or on a day the exchange is closed, can
    still carry the day before's price under a new date: it gives neither. */
 var QUOTE_SETTLED_MIN = MARKET_OPEN_MIN + 30, LAST_TRADE_MS = 15 * 60 * 1000;
+function beforeSettled(ms) { return nyParts(ms).minutes < QUOTE_SETTLED_MIN; }
 function quoteCloses(key) {
   var q = cache.quotes[key], t = q ? quoteMs(q.asOf) : NaN, out = {};
   if (isNaN(t)) return out;
   var at = nyParts(t), day = at.date, shut = function (d) { return isWeekend(d) || knownNonTradingWeekday(key, d) === true; };
-  if (shut(day) || at.minutes < QUOTE_SETTLED_MIN) return out;
+  if (shut(day) || beforeSettled(t)) return out;
   var close = nyCloseMs(day, key);
   if (t >= close - LAST_TRADE_MS && quoteMs(q.fetchedAt) >= close + (CLOSE_FINAL_MIN - MARKET_CLOSE_MIN) * 60000) out[day] = q.price;
   if (typeof q.changePercent === "number" && q.changePercent > -100) {
@@ -1843,11 +1873,11 @@ function fetchYahooCloses(key, iso) {
   };
   return attempt(0);
 }
-/* Nearest price point to an instant, within 90 minutes; a point whose
+/* Nearest price point to an instant, within 90 minutes (or "within"); a point whose
    time or price isn't a usable number is skipped, and two points for
    that instant more than 1% apart make the answer unusable. Candles give two
    points each: the open at the candle's start, the close at its end. */
-function nearestPoint(points, ms) {
+function nearestPoint(points, ms, within) {
   var best = null, clash = false;
   points.forEach(function (p) {
     if (!Array.isArray(p)) return;
@@ -1861,7 +1891,7 @@ function nearestPoint(points, ms) {
     else if (t === best[0] && Math.abs(v / best[1] - 1) > 0.01) clash = true;
   });
   if (clash) throw new Error("two different BTC prices for one time");
-  if (!best || Math.abs(best[0] - ms) > 90 * 60 * 1000) throw new Error("no BTC price near that time");
+  if (!best || Math.abs(best[0] - ms) > (within || 90 * 60 * 1000)) throw new Error("no BTC price near that time");
   return best;
 }
 function candlePoints(rows) {
@@ -1869,17 +1899,17 @@ function candlePoints(rows) {
   rows.forEach(function (r) { var t = feedNumber(r[0]); pts.push([t * 1000, r[1]]); pts.push([(t + 3600) * 1000, r[2]]); });
   return pts;
 }
-function fetchBtcAt(ms) {
+function fetchBtcAt(ms, within) {
   var s = Math.floor(ms / 1000);
   return fetchJson("https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=" + (s - 7200) + "&to=" + (s + 7200), 15000)
-    .then(function (d) { var p = nearestPoint((d && d.prices) || [], ms); return { price: p[1], at: p[0], source: "CoinGecko" }; })
+    .then(function (d) { var p = nearestPoint((d && d.prices) || [], ms, within); return { price: p[1], at: p[0], source: "CoinGecko" }; })
     .catch(function () {
       return fetchJson("https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600&start=" + (s - 3600) + "&end=" + (s + 3600), 15000)
-        .then(function (rows) { var p = nearestPoint(candlePoints((rows || []).map(function (r) { return [r[0], r[3], r[4]]; })), ms); return { price: p[1], at: p[0], source: "Coinbase" }; });
+        .then(function (rows) { var p = nearestPoint(candlePoints((rows || []).map(function (r) { return [r[0], r[3], r[4]]; })), ms, within); return { price: p[1], at: p[0], source: "Coinbase" }; });
     })
     .catch(function () {
       return fetchJson("https://www.bitstamp.net/api/v2/ohlc/btcusd/?step=3600&limit=3&start=" + (s - 3600), 15000)
-        .then(function (d) { var p = nearestPoint(candlePoints(((d && d.data && d.data.ohlc) || []).map(function (o) { return [o.timestamp, o.open, o.close]; })), ms); return { price: p[1], at: p[0], source: "Bitstamp" }; });
+        .then(function (d) { var p = nearestPoint(candlePoints(((d && d.data && d.data.ohlc) || []).map(function (o) { return [o.timestamp, o.open, o.close]; })), ms, within); return { price: p[1], at: p[0], source: "Bitstamp" }; });
     });
 }
 function fetchFxOn(iso) {
@@ -2186,6 +2216,98 @@ function txFixed(t) {
   return { btcQty: null, costUsd: null, btcPriceOnDate: null };
 }
 
+/* ---------------- today's change ----------------
+   How far the holdings' worth in USD has moved since midnight in New York,
+   leaving out money put in or taken out by today's trades:
+     worth now - worth at midnight - today's buys + today's sells.
+   A trade dated today therefore counts from its own price. At midnight a fund
+   was worth its last close, BTC its price then, and USD/CAD was the last rate
+   published before today. The feeds' own % changes can't be added up: BTC's is
+   over 24 hours, a fund's since its previous close, also on a weekend.
+   Null (shown as a dash) while any price it needs is missing, stale or not
+   surely today's: never a part of the figure. */
+var DAY_JUMP_MAX = 2; // a price this many times midnight's is a broken one; Bitcoin's worst day (March 2020) stayed under it
+/* A price fetched within the hour. While the app opens it still holds the last
+   visit's, which would show as today's change until the new ones are in. */
+function dayFresh(key) { var q = cache.quotes[key]; return !!q && !btcOlderThan(q.fetchedAt, BTC_OLD_MS); }
+/* A fund's price now and at midnight, or null. Before today's first trade, on a
+   weekend or a holiday the fund hasn't moved. Once its exchange has opened, only
+   today's own quote counts, from 10:00 am (see quoteCloses). */
+function fundDay(ticker, today) {
+  var q = cache.quotes[ticker];
+  if (quoteStale(ticker) || !dayFresh(ticker)) return null;
+  var now = nyParts(Date.now());
+  if (isWeekend(today) || knownNonTradingWeekday(ticker, today) === true || now.minutes < MARKET_OPEN_MIN) return { now: q.price, start: q.price };
+  if (nyParts(quoteMs(q.asOf)).date !== today) return null;
+  var closes = quoteCloses(ticker), prev = Object.keys(closes).filter(function (d) { return d < today; })[0];
+  return prev ? { now: q.price, start: closes[prev] } : null;
+}
+/* What midnight's figures need fetched: [kind, key, fetcher] for histGet. */
+function dayBtcJob(today) {
+  var ms = nyMidnightMs(today);
+  // Just after midnight the newest point can still be from 11:55 pm: then the next source is asked.
+  return ["btc", String(ms), function () { return fetchBtcAt(ms, (Date.now() - ms < 15 * 60 * 1000 ? 3 : 15) * 60 * 1000).then(function (v) { return { ok: true, value: v }; }); }];
+}
+function dayRateJob(today) {
+  var day = isoShift(today, -1);
+  return ["fx", day, function () { return fetchFxOn(day).then(function (v) { return { ok: true, value: v }; }); }];
+}
+/* A fetched figure, or null; asks for it when it isn't there (a failure again
+   after a minute, or on the next refresh) and calls onReady once it is. */
+function dayValue(job, onReady) {
+  var slot = histData[job[0]][job[1]];
+  if (slot && slot.ok) return slot.value;
+  if (onReady && !histInflight[job[0] + "|" + job[1]] && (!slot || Date.now() - slot.at > 60000 || slot.at < feedState.startedAt)) histGet(job[0], job[1], job[2]).then(function (r) { if (r.ok) onReady(); });
+  return null;
+}
+/* Shares held at midnight and now, and today's buys and sells in the fund's own
+   currency, replayed for each account as computePositionMath does. */
+function dayTrades(txs, ticker, today) {
+  var groups = {}, out = { start: 0, now: 0, bought: 0, sold: 0 };
+  txs.forEach(function (t) { if (t.ticker === ticker) (groups[accountOf(t) || ""] = groups[accountOf(t) || ""] || []).push(t); });
+  Object.keys(groups).forEach(function (k) {
+    var held = 0, most = 0, start = 0;
+    groups[k].sort(byTradeOrder).forEach(function (t) {
+      var before = t.tradedOn < today;
+      if (t.side === "buy") { held += t.shares; most = Math.max(most, held); if (!before) out.bought += t.shares * t.price; }
+      else {
+        var sold = Math.min(t.shares, held);
+        held -= sold;
+        if (held < dust(most)) { held = 0; most = 0; }
+        if (!before) out.sold += sold * t.price;
+      }
+      if (before) start = held;
+    });
+    out.start += start; out.now += held;
+  });
+  return out;
+}
+function todayMove(txs, onReady) {
+  var today = nyToday(), btcQ = cache.quotes.BTC, fxQ = cache.quotes.USDCAD, usd = 0, base = 0, any = false, known = true;
+  Object.keys(TICKERS).forEach(function (ticker) {
+    var d = dayTrades(txs, ticker, today), p = null, rate = { now: 1, start: 1 };
+    if (!d.start && !d.bought) return; // not held today
+    any = true;
+    if (ticker !== "BTC") p = fundDay(ticker, today);
+    else if (!quoteStale("BTC") && !btcOlderThan(btcQ.asOf, BTC_OLD_MS) && quoteMs(btcQ.asOf) >= nyMidnightMs(today)) {
+      var at = d.start ? dayValue(dayBtcJob(today), onReady) : { price: btcQ.price };
+      if (at) p = { now: btcQ.price, start: at.price };
+    }
+    if (TICKERS[ticker].currency !== "USD") {
+      var rateDay = fxQ && !rateStale() && dayFresh("USDCAD") ? fxQ.asOf.slice(0, 10) : "";
+      if (!rateDay || rateDay > today) rate = null;
+      else if (rateDay < today) rate = { now: fxQ.price, start: fxQ.price }; // none published yet today
+      else { var was = dayValue(dayRateJob(today), onReady); rate = was ? { now: fxQ.price, start: was.rate } : null; }
+    }
+    if (!p || !rate || priceRatio(p.now, p.start) > DAY_JUMP_MAX) { known = false; return; }
+    var atStart = d.start * p.start / rate.start, bought = d.bought / rate.now;
+    usd += d.now * p.now / rate.now - atStart - bought + d.sold / rate.now;
+    base += atStart + bought;
+  });
+  // In percent of what was held at midnight plus what was bought today.
+  return any && known && base > 0 ? { usd: usd, pct: usd / base * 100 } : null;
+}
+
 function buildPortfolio(txs) {
   var fxQ = cache.quotes.USDCAD;
   var fx = fxQ ? fxQ.price : null;
@@ -2441,6 +2563,15 @@ function tradeFieldProblem(ticker, shares, price, date) {
 // Under ms ago. A time ahead of the clock (it was set back) is not "just now".
 function justNow(at, ms) { var d = Date.now() - at; return d >= 0 && d < ms; }
 var CONFIRM_ARM_MS = 450; // a confirm button ignores clicks this soon after it appears (double-click safety)
+/* After Save changes, Cancel, Delete, a move or Apply the page moves: the second tap of a double
+   tap, in the same place, would press whatever is there now. It is ignored. */
+var lastTap = null, movedBy = null, pageMovedAt = 0;
+function pageMoved() { pageMovedAt = Date.now(); movedBy = lastTap; }
+document.addEventListener("click", function (ev) {
+  if (!ev.detail) return; // a key, or VoiceOver
+  if (movedBy && justNow(pageMovedAt, CONFIRM_ARM_MS) && Math.abs(ev.clientX - movedBy.x) < 40 && Math.abs(ev.clientY - movedBy.y) < 40) { ev.preventDefault(); ev.stopPropagation(); return; }
+  lastTap = { x: ev.clientX, y: ev.clientY };
+}, true);
 var formState = { armedAt: 0, savedAt: 0, open: null, ticker: "IBIT", account: null, side: "buy", confirmingDeleteId: null, deleteError: null, formError: null, tagErrorId: null, tagError: null, pendingTag: null, manualEdit: null, menuId: null, edit: null };
 
 /* Which Holdings row's details are shown: in memory only, and back to
@@ -2596,6 +2727,7 @@ function dayLabel(iso) {
 }
 function nonTradingText(from) { return "Non-trading day — locked from " + dayLabel(from) + " close"; }
 var previewRefresh = null;
+function settledNote(ticker, iso) { return "Locks from live prices after 10:00\u00a0am\u00a0ET, or from the close after " + finalLabel(ticker, iso) + "."; }
 function previewLock(ticker, shares, price, iso) {
   if (ticker === "BTC") return { lock: lockFromQuotes("BTC", shares, price), note: "" };
   var path = lockPath(iso, ticker);
@@ -2603,13 +2735,14 @@ function previewLock(ticker, shares, price, iso) {
     var farL = livePriceCheck(ticker, price);
     if (farL) return { lock: null, error: true, note: priceCheckText(ticker, price, farL) + " The buy saves unlocked." };
     var live = lockFromQuotes(ticker, shares, price);
+    if (beforeSettled(Date.now())) return { lock: null, note: settledNote(ticker, iso) };
     return live ? { lock: live, note: "Market open: locks now from live prices, " + num(live.ratio, 8) + " BTC per share." }
       : { lock: null, note: rateMissing(ticker) ? "Market open: locks once today's USD/CAD rate is out."
         : "Market open: locks once fresh live prices agree, or from the close after " + finalLabel(ticker, iso) + "." };
   }
   if (path === "wait") {
     return { lock: null, note: nyParts(Date.now()).minutes < MARKET_OPEN_MIN
-      ? "Locks from live prices at the open, or from the close after " + finalLabel(ticker, iso) + "."
+      ? settledNote(ticker, iso)
       : "Locks from today's close after " + finalLabel(ticker, iso) + "." };
   }
   var r = peekHistoricalLock(ticker, shares, price, iso, function () { if (typeof previewRefresh === "function") previewRefresh(); });
@@ -2627,7 +2760,7 @@ function previewLock(ticker, shares, price, iso) {
 /* A live BTC price from the backup says so (CoinGecko's needs no label). */
 function btcViaHtml() {
   var q = cache.quotes.BTC;
-  return q && q.source === "Coinbase" ? " <span class=\"dim small\" data-btc-via=\"1\">via Coinbase</span>" : "";
+  return q && q.source === "Coinbase" ? " <span class=\"dim small nw\" data-btc-via=\"1\">via Coinbase</span>" : "";
 }
 function renderMarket() {
   var fxQ = cache.quotes.USDCAD;
@@ -2646,7 +2779,7 @@ function renderMarket() {
   tagEl.className = "tag" + (liveState === "live" ? " tag-live" : liveState === "off" ? " tag-off" : "");
   tagEl.setAttribute("data-state", liveState);
   tagEl.textContent = "\u25CF " + (liveState === "off" ? "Not live" : liveState === "wait" ? "Updating" : "Live");
-  $("btcStrip").innerHTML = btcQs ? esc(money(btcQs.price, "USD")) + " " + pnlHtml(btcQs.changePercent) + btcViaHtml() : "—";
+  $("btcStrip").innerHTML = btcQs ? esc(money(btcQs.price, "USD")) + " " + pnlHtml(btcQs.changePercent) + (btcQs.changePercent != null ? " <span class=\"dim small\">24h</span>" : "") + btcViaHtml() : "—";
   $("fxRate").textContent = fxQ && fxQ.price != null ? fxQ.price.toFixed(4) : "—";
   $("fxStale").innerHTML = fxQ && (isFxStale(fxQ) || feedState.failed.USDCAD) ? staleBadge("stale rate") : "";
   // The daily rate's own date. The time of the prices is at the top of the summary.
@@ -2719,11 +2852,13 @@ function renderHero(data, hasTx) {
     : "—";
   var realized = (hasTx && t.realizedPnlUsd != null && cents0(t.realizedPnlUsd) !== 0)
     ? pnlMoneyHtml(t.realizedPnlUsd, "USD") : "—";
+  var day = hasTx ? todayMove(activeTxs(), function () { var txs = activeTxs(); renderHero(buildPortfolio(txs), txs.length > 0); }) : null;
   $("heroWorth").innerHTML = "<div class=\"sum-grid\">" +
     stat("Worth &middot;&nbsp;USD", esc(money(hasTx ? t.valueUsd : null, "USD")), hasTx ? "<span class=\"dim\">" + esc(money(t.valueCad, "CAD")) + "</span>" : "") +
+    stat("Today &middot;&nbsp;USD", day ? pnlMoneyHtml(day.usd, "USD") : "—", day ? pnlHtml(day.pct) : "") +
     stat("Profit &middot;&nbsp;USD", profit, hasTx && anyHeld && t.unrealizedPnlUsd != null ? pnlHtml(t.unrealizedPnlPct) : "") +
-    stat("Avg entry", entry, t.avgBtcEntryPriceUsd != null ? "<span class=\"dim txt\">per BTC</span>" : "") +
     stat("Realized &middot;&nbsp;USD", realized, "") +
+    "<p class=\"sum-line\"><span class=\"stat-label\">Avg entry</span> <span class=\"sum-val\">" + entry + "</span>" + (t.avgBtcEntryPriceUsd != null ? " <span class=\"dim txt\">per\u00a0BTC</span>" : "") + "</p>" +
     "</div>";
 }
 
@@ -2838,7 +2973,10 @@ function renderHoldings(data, txs, noCents) {
         "<span class=\"mono\"><span class=\"small dim txt\">Realized</span> " + (r !== 0 ? pnlMoneyHtml(p.realizedPnlNative, p.currency) : "—") + "</span></li>";
     }).join("") + "</ul>";
   }
+  var at = document.activeElement && $("positions").contains(document.activeElement) ? document.activeElement.getAttribute("data-hold") : null;
   $("positions").innerHTML = h;
+  var was = at && $("positions").querySelector("[data-hold=\"" + at + "\"]");
+  if (was) was.focus({ preventScroll: true });
   $("positions").querySelectorAll("[data-hold]").forEach(function (b) {
     // The whole row answers a tap; the button in it is for the keyboard and VoiceOver.
     b.closest("tr").addEventListener("click", function () {
@@ -2918,7 +3056,7 @@ function formMatchesDraft() {
   // A draft's date is compared as typed: clearing a part of it to retype
   // empties the field, and that must not count as a change.
   return $("fShares").value === (d.shares || "") && $("fPrice").value === (d.price || "") &&
-    $("fDate").value === (formState.draft ? d.date || "" : defaultTradeDate()) && $("fNote").value === (d.note || "");
+    (!formState.draft || $("fDate").value === (d.date || "")) && $("fNote").value === (d.note || "");
 }
 function renderForm(hasTx) {
   if (formState.open == null) formState.open = !hasTx;
@@ -2929,7 +3067,7 @@ function renderForm(hasTx) {
     $("openFormBtn").addEventListener("click", function () { 
       formState.open = true;
       // A trade typed before Close comes back whole, its account included.
-      if (!formState.draft) formState.account = defaultAccount(formState.ticker);
+      if (!formState.draft) { formState.account = defaultAccount(formState.ticker); formState.accountPicked = false; }
       renderForm(hasTx);
       showAndFocus($("txForm"), wrap.querySelector("[data-ticker][aria-pressed=\"true\"]"), "start");
     });
@@ -2967,7 +3105,7 @@ function renderForm(hasTx) {
     h += "<option value=\"" + (a || "") + "\"" + (formState.account === a ? " selected" : "") + ">" + (a || "Untagged") + "</option>";
   });
   h += "</select></label>" +
-    "<label class=\"field\" style=\"min-width:0\"><span class=\"small dim\">Date</span><span class=\"datebox\"><input id=\"fDate\" type=\"date\" required value=\"" + esc(defaultTradeDate()) + "\"></span></label></div>" + err(["#fDate", "#fAccount"]) +
+    "<label class=\"field\" style=\"min-width:0\"><span class=\"small dim\">Date</span><span class=\"datebox\"><input id=\"fDate\" type=\"date\" required></span></label></div>" + err(["#fDate", "#fAccount"]) +
     "<label class=\"field\" style=\"display:block;margin-top:12px\"><span class=\"small dim\">Note</span><input id=\"fNote\" type=\"text\" maxlength=\"120\" placeholder=\"Optional\"></label>" + err(["#fNote"]);
   h += "<div id=\"fPreview\" role=\"status\" aria-label=\"Trade preview\" style=\"margin-top:16px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);padding:12px 16px\"></div>";
   h += err(null);
@@ -2987,6 +3125,7 @@ function renderForm(hasTx) {
   // through a refresh; only the preview is brought up to date.
   if ((h === lastFormHtml || formNotesGone) && $("txForm") && wrap.contains($("txForm")) && formMatchesDraft()) {
     lastFormHtml = h; formNotesGone = false;
+    if (!formState.draft) $("fDate").value = defaultTradeDate(); // a new day began
     if (typeof previewRefresh === "function") previewRefresh();
     return;
   }
@@ -2999,6 +3138,7 @@ function renderForm(hasTx) {
   // Keep what was typed across re-renders (an error, or a ticker /
   // account / side click); cleared only after a successful save.
   var draft = formState.draft;
+  $("fDate").defaultValue = defaultTradeDate(); // also what a phone's date picker resets to
   if (draft) {
     $("fShares").value = draft.shares; $("fPrice").value = draft.price;
     $("fDate").value = draft.date || ""; $("fNote").value = draft.note;
@@ -3017,13 +3157,12 @@ function renderForm(hasTx) {
       var tk = b.getAttribute("data-ticker");
       // Bitcoin bought directly belongs in Crypto, an ETF never does: the
       // untouched default follows the asset, a deliberate pick stays.
-      if (tk === "BTC" && formState.account == null) formState.account = "Crypto";
-      else if (tk !== "BTC" && formState.account === "Crypto") formState.account = null;
+      if (!formState.accountPicked && formState.account === defaultAccount(formState.ticker)) formState.account = defaultAccount(tk);
       formState.ticker = tk;
       renderForm(hasTx); refocusForm("[data-ticker=\"" + tk + "\"]");
     });
   });
-  $("fAccount").addEventListener("change", function () { dropError(); formState.account = this.value || null; renderForm(hasTx); refocusForm("#fAccount"); });
+  $("fAccount").addEventListener("change", function () { dropError(); formState.account = this.value || null; formState.accountPicked = accountIsPick(formState.ticker, formState.account); renderForm(hasTx); refocusForm("#fAccount"); });
   wrap.querySelectorAll("[data-side]").forEach(function (b) {
     b.addEventListener("click", function () { var sd = b.getAttribute("data-side"); dropError(); formState.side = sd; renderForm(hasTx); refocusForm("[data-side=\"" + sd + "\"]"); });
   });
@@ -3114,7 +3253,7 @@ function renderForm(hasTx) {
       dateText(date) + ", " + (candidate.account || "Untagged");
     // Back to the asset's default account: the next trade never silently
     // inherits the account picked for this one.
-    formState.account = defaultAccount(formState.ticker);
+    formState.account = defaultAccount(formState.ticker); formState.accountPicked = false;
     render();
     // The cursor stays on Save, not lost to the top of the page.
     refocusForm("button[type=submit]");
@@ -3149,8 +3288,10 @@ function lockStatusText(tx) {
   if (s === "priceCheck") return "Not locked — check the price";
   if (s === "waitClose") return "Locks from the " + dateText(tx.tradedOn) + " close after " + finalLabel(tx.ticker, tx.tradedOn);
   if (s === "future") return "Dated after today (" + dateText(nyToday()) + " in New York) — check the date";
-  if (s === "waitOpen") return "Locks once the market opens or after the close";
-  if (s === "waitLive") return rateMissing(tx.ticker) ? "Locks once today's USD/CAD rate is out" : "Locks once fresh live prices agree, or from the close";
+  // Kept from another day, until that day's close has been asked for.
+  if ((s === "waitOpen" || s === "waitLive") && tx.tradedOn !== nyToday()) return "Not locked yet";
+  if ((s === "waitOpen" || s === "waitLive") && beforeSettled(Date.now())) return "Locks after 10:00\u00a0am\u00a0ET";
+  if (s === "waitOpen" || s === "waitLive") return rateMissing(tx.ticker) ? "Locks once today's USD/CAD rate is out" : "Locks once fresh live prices agree, or from the close";
   if (s === "unavailable") return "Trade-date prices unavailable — will retry, or set it with Edit ₿";
   if (s === "beforeFund") return tx.ticker + " started trading on " + dateText(FIRST_TRADING_DAY[tx.ticker]) + ", so this date has no close — set its BTC with Edit ₿";
   return "Not locked yet";
@@ -3234,6 +3375,8 @@ function openTradeEdit(id) {
   var tx = findTx(id);
   if (!tx) return;
   var cur = editingNow(), open = cur ? findTx(cur.id) : null, d = formState.draft;
+  // Pressed again for the trade already in the form: back to it, as typed.
+  if (open && open.id === tx.id && tradeKey(tx) === cur.key) { closeRowMenus(); render(); showAndFocus($("txForm"), $("formH"), "start"); return; }
   // Changes typed for another trade are not thrown away.
   if (open && open.id !== tx.id && d && (d.shares !== plainNum(open.shares) || d.price !== plainNum(open.price) || d.date !== open.tradedOn || d.note !== (open.note || "") ||
     formState.ticker !== open.ticker || formState.side !== open.side || formState.account !== accountOf(open))) {
@@ -3243,9 +3386,9 @@ function openTradeEdit(id) {
     showAndFocus($("txForm"), $("formH"), "start");
     return;
   }
-  var prev = cur ? cur.prev : { open: formState.open, ticker: formState.ticker, account: formState.account, side: formState.side, draft: formState.draft };
+  var prev = cur ? cur.prev : { open: formState.open, ticker: formState.ticker, account: formState.account, picked: formState.accountPicked, side: formState.side, draft: formState.draft };
   formState.edit = { id: tx.id, mode: mode, key: tradeKey(tx), was: tradeSummary(tx), prev: prev };
-  formState.open = true; formState.ticker = tx.ticker; formState.account = accountOf(tx); formState.side = tx.side;
+  formState.open = true; formState.ticker = tx.ticker; formState.account = accountOf(tx); formState.accountPicked = accountIsPick(tx.ticker, formState.account); formState.side = tx.side;
   formState.draft = { shares: plainNum(tx.shares), price: plainNum(tx.price), date: tx.tradedOn, note: tx.note || "" };
   formState.formError = null; formState.savedNote = null;
   closeRowMenus();
@@ -3263,7 +3406,8 @@ function endTradeEdit() {
   var ed = formState.edit;
   formState.edit = null;
   if (!ed) return;
-  formState.open = ed.prev.open; formState.ticker = ed.prev.ticker; formState.account = ed.prev.account; formState.side = ed.prev.side;
+  pageMoved();
+  formState.open = ed.prev.open; formState.ticker = ed.prev.ticker; formState.account = ed.prev.account; formState.accountPicked = ed.prev.picked; formState.side = ed.prev.side;
   formState.draft = ed.prev.draft; formState.formError = null;
 }
 function focusRowMenu(id) {
@@ -3332,6 +3476,7 @@ function bindManualEdit() {
       var pre = tx.btcQty != null ? tx.btcQty.toFixed(8).replace(/\.?0+$/, "") : "";
       formState.manualEdit = { id: tx.id, mode: mode, step: "edit", value: pre === "0" ? "" : pre, error: null };
       render();
+      showRowMenu(tx.id);
       var inp = $("meInput"); if (inp) inp.focus();
     });
   });
@@ -3340,7 +3485,11 @@ function bindManualEdit() {
   if (inp) inp.addEventListener("input", function () { if (formState.manualEdit) formState.manualEdit.value = inp.value; });
   if (inp) inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); var rv = list.querySelector("[data-me-review]"); if (rv) rv.click(); } });
   list.querySelectorAll("[data-me-cancel]").forEach(function (b) {
-    b.addEventListener("click", function () { formState.manualEdit = null; render(); });
+    b.addEventListener("click", function () {
+      var id = formState.manualEdit && formState.manualEdit.id;
+      formState.manualEdit = null; render();
+      var o = list.querySelector("[data-me-open=\"" + id + "\"]"); if (o) o.focus();
+    });
   });
   list.querySelectorAll("[data-me-review]").forEach(function (b) {
     b.addEventListener("click", function () {
@@ -3361,6 +3510,7 @@ function bindManualEdit() {
         me.btc = v; me.cost = cost; me.snap = snap; me.step = "confirm";
         me.summary = manualFigures(tx, v, cost);
         render();
+        var ap = list.querySelector("[data-me-apply]"); if (ap) ap.focus({ preventScroll: true });
         showRowMenu(me.id);
       }).catch(function () {
         if (formState.manualEdit !== me) return;
@@ -3386,6 +3536,7 @@ function bindManualEdit() {
         }
         tx.btcQty = me.btc; tx.costUsd = me.cost; tx.impliedBtcPrice = me.cost / me.btc; tx.lockSource = "manual"; delete tx.lockFrom;
         delete lockStatus[mode + "|" + tx.id];
+        pageMoved();
         saved = persistActive();
       }
       formState.menuId = null;
@@ -3483,7 +3634,7 @@ function renderTxs(data) {
     h += "<li><div class=\"tx-main\">" +
       "<span class=\"pill-side\" style=\"color:var(--text);border-color:var(--dim)\">" + tx.side + "</span>" +
       "<div style=\"flex:1;min-width:0\"><p class=\"mono tx-line\" style=\"margin:0;font-size:14px;overflow-wrap:anywhere\">" + esc(lineShown) + "</p>" +
-      "<p class=\"small dim tx-sub\" style=\"margin:2px 0 0\"><span class=\"tx-meta\">" + esc(shortDate(tx.tradedOn)) + " &middot;&nbsp;" + esc(accountOf(tx) || "Untagged") +
+      "<p class=\"small dim tx-sub\" style=\"margin:2px 0 0\"><span class=\"tx-meta\"><span class=\"nw\">" + esc(shortDate(tx.tradedOn)) + " &middot;&nbsp;" + esc(accountOf(tx) || "Untagged") + "</span>" +
       (tx.note && !longNote ? " &middot;&nbsp;" + esc(tx.note) : "") + "<span class=\"sr-only\"> &middot;</span></span> <span class=\"tx-amt\">" + esc(money(tx.shares * tx.price, cur)) + "</span></p></div>" +
       "<button type=\"button\" class=\"tx-menu-btn\" data-menu=\"" + tx.id + "\" aria-expanded=\"" + open + "\"" + (open ? " aria-controls=\"txm-" + tx.id + "\"" : "") +
       " aria-label=\"More actions for " + esc(what) + "\">" + DOTS_SVG + "</button></div>";
@@ -3648,6 +3799,7 @@ function renderTxs(data) {
         render(); refocus("[data-tag-apply]"); return;
       }
       if (mode === "demo") demoTxs = changed; else realTxs = changed;
+      pageMoved();
       var saved = persistActive();
       formState.pendingTag = null;
       formState.tagErrorId = null;
@@ -3702,6 +3854,7 @@ function renderTxs(data) {
       var saved = persistActive();
       delete lockStatus[mode + "|" + id]; delete lockCheck[mode + "|" + id];
       closeRowMenus(); // every confirmation, error and Edit ₿ of the row goes with it
+      pageMoved();
       if (editingNow() && editingNow().id === id) endTradeEdit(); // nothing left to edit
       // The place in the list is kept: the trade that was under this one, else the one above.
       var menus = [].map.call(list.querySelectorAll("[data-menu]"), function (x) { return x.getAttribute("data-menu"); }), at = menus.indexOf(String(id));
@@ -3866,7 +4019,7 @@ function render() {
     try { fn(); } catch (e) { failed.push(name + " (" + String(e && e.message || e).slice(0, 120) + ")"); if (window.console) console.error(e); }
   }
   var txs = activeTxs(), hasTx = txs.length > 0;
-  if (hasTx || mode === "demo") $("clearDone").style.display = "none";
+  if ((hasTx && $("clearDone").className !== "error") || mode === "demo") $("clearDone").style.display = "none";
   syncView();
   var data = null;
   part("totals", function () { data = buildPortfolio(txs); });
@@ -3920,6 +4073,13 @@ function openClearConfirm() {
 function clearAllData() {
   try {
     Object.keys(localStorage).forEach(function (k) { if (k.indexOf("btcHoldingsStandalone.") === 0) localStorage.removeItem(k); });
+  } catch (e) { /* looked at next */ }
+  var kept = false;
+  try { kept = localStorage.getItem(LS.real) != null; } catch (e) { /* can't be read: only memory can be reset */ }
+  $("clearDone").textContent = kept ? "Nothing was erased: this app's storage is blocked. Close the app, open it and try again." : "All data cleared.";
+  $("clearDone").className = kept ? "error" : "small"; // the error stays until a save works (saveJson)
+  if (kept) { closeClearConfirm(); $("clearDone").style.display = "block"; return; }
+  try {
     lastSeenRaw[LS.real] = null; lastSeenRaw[LS.demo] = null; modeRawSeen = null;
   } catch (e) { /* storage blocked: memory is still reset below */ }
   realTxs = []; demoTxs = null; mode = "real"; cache = { quotes: {} };
@@ -3929,7 +4089,7 @@ function clearAllData() {
   feedState.failed = {}; feedState.lastError = null;
   clearPendingImport(); importError(null);
   $("storageBanner").style.display = "none";
-  formState.open = null; formState.ticker = "IBIT"; formState.account = null; formState.side = "buy";
+  formState.open = null; formState.ticker = "IBIT"; formState.account = null; formState.accountPicked = false; formState.side = "buy";
   formState.confirmingDeleteId = null; formState.deleteError = null; formState.formError = null;
   formState.tagErrorId = null; formState.tagError = null; formState.pendingTag = null; formState.manualEdit = null; formState.draft = null;
   formState.menuId = null; formState.edit = null; formState.savedNote = null;
@@ -3937,7 +4097,7 @@ function clearAllData() {
   closeClearConfirm();
   render();
   $("clearDone").style.display = "block";
-  refreshAll();
+  if (feedState.refreshing) feedState.again = true; else refreshAll();
 }
 $("clearAllBtn").addEventListener("click", function () {
   if ($("clearConfirm").style.display === "block") closeClearConfirm(); else openClearConfirm();
@@ -3963,6 +4123,8 @@ $("clearDoBtn").addEventListener("click", function () {
    ledger: a pending import, the typed trade, open confirmations. */
 function afterModeSwitch() {
   clearPendingImport();
+  endTradeEdit(); // the Add form gets its own asset and side back
+  formState.account = defaultAccount(formState.ticker); formState.accountPicked = false;
   formState.open = null; formState.confirmingDeleteId = null; formState.formError = null; formState.draft = null; formState.manualEdit = null; formState.edit = null; formState.savedNote = null;
   closeRowMenus();
   render();
@@ -4174,7 +4336,7 @@ $("importFile").addEventListener("change", function () {
     var rows = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === "object" ? parsed.transactions : null);
     if (!Array.isArray(rows)) { importError("That file does not contain a list of trades — nothing was imported."); return; }
     if (!rows.length) { importError("That file has no trades — nothing was imported."); return; }
-    var cleaned = [], warnings = [], WARNINGS_SHOWN = 10;
+    var cleaned = [], warnings = [], WARNINGS_SHOWN = 10, relocked = false;
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i] || {};
       var bad = null;
@@ -4221,6 +4383,11 @@ $("importFile").addEventListener("change", function () {
         if (r.lockSource === "manual") cleanedRow.impliedBtcPrice = r.costUsd / r.btcQty;
       }
       if (r.usdCad != null) cleanedRow.usdCad = r.usdCad;
+      if (costOdd(cleanedRow)) {
+        warnings.push("Row " + (i + 1) + "'s saved cost doesn't fit its shares and price, so its BTC is worked out again from " + dateText(r.tradedOn) + "." + (r.lockSource === "manual" ? " The BTC you had set is dropped." : ""));
+        relocked = true;
+        ["btcQty", "costUsd", "impliedBtcPrice", "lockSource", "lockFrom"].forEach(function (k) { delete cleanedRow[k]; });
+      }
       if (oddLock(cleanedRow)) warnings.push("Row " + (i + 1) + " holds an unusual BTC amount for its shares of " + r.ticker + ": check it with Edit \u20BF.");
       cleaned.push(cleanedRow);
     }
@@ -4243,7 +4410,7 @@ $("importFile").addEventListener("change", function () {
     box.innerHTML = "<p id=\"importWhat\" style=\"margin:0\"><span class=\"confirm-q\">Import " + countOf(pendingImport.length, "trade") + "?</span>" +
       (realTxs.length ? "<span class=\"confirm-body\">This replaces your " + countOf(realTxs.length, "trade") + ". Export first to keep a copy.</span>" : "") + "</p>" +
       (warnings.length
-        ? "<div class=\"error\" role=\"alert\" style=\"margin:10px 0 0;font-size:14px\"><p style=\"margin:0\">Check " + (warnings.length === 1 ? "this row. Import keeps it as it is; fix or delete it after." : "these rows. Import keeps them as they are; fix or delete them after.") +
+        ? "<div class=\"error\" role=\"alert\" style=\"margin:10px 0 0;font-size:14px\"><p style=\"margin:0\">Check " + (warnings.length === 1 ? "this row." : "these rows.") + (relocked ? "" : warnings.length === 1 ? " Import keeps it as it is; fix or delete it after." : " Import keeps them as they are; fix or delete them after.") +
           "</p><ul style=\"margin:6px 0 0;padding-left:18px\">" +
           warnings.slice(0, WARNINGS_SHOWN).map(function (w) { return "<li style=\"overflow-wrap:anywhere\">" + esc(w) + "</li>"; }).join("") + "</ul>" +
           (warnings.length > WARNINGS_SHOWN ? "<p style=\"margin:6px 0 0\">And " + (warnings.length - WARNINGS_SHOWN).toLocaleString("en-US") + " more.</p>" : "") + "</div>"
@@ -4399,6 +4566,14 @@ showSaveBanner();
 refreshAll();
 var REFRESH_MS = 5 * 60 * 1000; // prices refresh this often while the page is open
 setInterval(function () { refreshAll(); }, REFRESH_MS);
+function dayPart() { var n = nyParts(Date.now() - 90000); // a minute and a half late: the first prices of the day are in by then
+  return n.date + (n.minutes >= MARKET_OPEN_MIN ? " open" : ""); }
+var dayPartShown = dayPart(), dayShown = nyToday();
+setInterval(function () {
+  var d = dayPart(), txs = activeTxs();
+  if (nyToday() !== dayShown) { dayShown = nyToday(); renderHero(buildPortfolio(txs), txs.length > 0); } // yesterday's change goes at midnight
+  if (d !== dayPartShown) { dayPartShown = d; refreshAll(); }
+}, 10000);
 /* Another tab of this file saved (or cleared) the data: reload it from
    storage at once, so this tab never saves an old copy over newer data
    or brings back a deleted trade. Typed form text is kept (unless the
@@ -4495,8 +4670,9 @@ function checkStorageDrift() {
 setInterval(function () { if (document.visibilityState !== "hidden") checkStorageDrift(); }, 3000);
 window.addEventListener("focus", checkStorageDrift);
 window.addEventListener("pageshow", checkStorageDrift);
+var hiddenAt = 0;
 document.addEventListener("visibilitychange", function () {
-  if (document.visibilityState !== "visible") return;
+  if (document.visibilityState !== "visible") { hiddenAt = Date.now(); return; }
   checkStorageDrift();
   if (Object.keys(saveFailedKeys).length) { retrySaves(); render(); }
   var newest = 0;
@@ -4504,10 +4680,12 @@ document.addEventListener("visibilitychange", function () {
     var t = new Date(cache.quotes[k].fetchedAt).getTime();
     if (t > newest) newest = t;
   });
-  if (Date.now() - newest <= REFRESH_MS) return;
   // A refresh from before the page was put away may only be waiting to fail: one more follows it.
-  if (feedState.refreshing && Date.now() - feedState.startedAt > 20000) feedState.again = true;
-  else refreshAll();
+  if (feedState.refreshing && (hiddenAt >= feedState.startedAt || Date.now() - feedState.startedAt > 20000)) { feedState.again = true; return; }
+  // Prices under 5 minutes old are left alone, unless one failed and its last try is half a minute old.
+  var failed = Object.keys(feedState.failed).some(function (k) { return feedState.failed[k]; });
+  if (Date.now() - newest <= REFRESH_MS && !(failed && Date.now() - feedState.startedAt > 30000)) return;
+  refreshAll(); // does nothing while one is under way
 });
 </script>
 </body>

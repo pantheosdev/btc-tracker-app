@@ -60,14 +60,18 @@ self.addEventListener('fetch', (event) => {
   if (path !== PAGE && path !== PAGE + 'index.html') return; // only the page itself
   const net = (async () => {
     const fresh = await fetch(req, { cache: 'no-cache' });
-    if (fresh.ok) await (await caches.open(CACHE)).put(PAGE, fresh.clone());
+    if (fresh.ok) {
+      await fresh.clone().arrayBuffer(); // the whole page is in: cut off halfway, this fails and the kept copy is used
+      try { await (await caches.open(CACHE)).put(PAGE, fresh.clone()); }
+      catch (err) { /* storage full: no copy is kept, but the page still opens */ }
+    }
     return fresh;
   })();
   // A late fresh page still replaces the copy, but the worker waits for it at
   // most 30 seconds: a request that never ends must not hold up its update.
   event.waitUntil(Promise.race([net.then(() => {}, () => {}), new Promise((resolve) => setTimeout(resolve, 30000))]));
   event.respondWith((async () => {
-    const copy = await (await caches.open(CACHE)).match(PAGE);
+    const copy = await caches.open(CACHE).then((c) => c.match(PAGE)).catch(() => undefined);
     if (!copy) return net; // nothing kept yet: the network's answer, whatever it is
     try {
       const fresh = await Promise.race([net, new Promise((resolve, reject) => setTimeout(() => reject(new Error('slow')), 4000))]);

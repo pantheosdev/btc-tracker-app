@@ -578,7 +578,7 @@
   </main>
 
   <!-- When this build was published, Toronto time: set by site/publish.sh, never by the page. -->
-  <footer class="small dim" style="margin-top:24px;line-height:1.6"><p id="appUpdated" style="margin:0 0 4px">App updated Dec 27, 9:34 p.m.</p><p style="margin:0">Powered by <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">CoinGecko</a>. Also Coinbase, Bitstamp, TradingView, CNBC, Yahoo&nbsp;Finance. USD/CAD: Frankfurter&nbsp;(ECB). Not financial advice.</p></footer>
+  <footer class="small dim" style="margin-top:24px;line-height:1.6"><p id="appUpdated" style="margin:0 0 4px">App updated Dec 28, 1:14 p.m.</p><p style="margin:0">Powered by <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">CoinGecko</a>. Also Coinbase, Bitstamp, TradingView, CNBC, Yahoo&nbsp;Finance. USD/CAD: Frankfurter&nbsp;(ECB). Not financial advice.</p></footer>
 </div>
 <script>
 "use strict";
@@ -1340,6 +1340,10 @@ function fixesHeld(key, price, heldPrice) {
   var per = function (p) { return p / fx.price / btc.price; };
   return ratioUsual(key, per(price)) && !ratioUsual(key, per(heldPrice));
 }
+/* When the answer being stored was asked for. A phone can hand an answer over hours
+   later, when the app is opened again: read then, it is still a price from before
+   (quoteCloses takes a price fetched an hour after the close for the close). */
+function askedAt() { return new Date(feedState.refreshing && feedState.startedAt ? feedState.startedAt : Date.now()).toISOString(); }
 function storeQuote(key, price, currency, changePercent, asOf, source, agreed) {
   // A missing, zero, negative or non-numeric price is a failed fetch: it
   // never replaces a good quote, and the feed is flagged as failed.
@@ -1348,7 +1352,7 @@ function storeQuote(key, price, currency, changePercent, asOf, source, agreed) {
   // one when the held quote is dated (a lagging or cached answer): the
   // newer quote stays, flagged stale once it is old.
   var held = cache.quotes[key], tHeld = held ? quoteMs(held.asOf) : NaN, tNew = quoteMs(asOf);
-  if (TICKERS[key] && key !== "BTC" && tNew < tHeld && price === held.price && tHeld - tNew <= 60000) { held.fetchedAt = new Date().toISOString(); return; } // a fund's same price, its time up to a minute older: confirmed
+  if (TICKERS[key] && key !== "BTC" && tNew < tHeld && price === held.price && tHeld - tNew <= 60000) { held.fetchedAt = askedAt(); return; } // a fund's same price, its time up to a minute older: confirmed
   if (!isNaN(tHeld) && (isNaN(tNew) || tNew < tHeld)) throw new Error("older " + key + " answer");
   // Nor a price more than 10 times above or below one fetched in the last
   // 24 hours: no fund, BTC or USD/CAD moves that much in a day, and a feed
@@ -1363,7 +1367,7 @@ function storeQuote(key, price, currency, changePercent, asOf, source, agreed) {
   cache.quotes[key] = {
     price: price, currency: currency || null,
     changePercent: (changePercent == null || !isFinite(changePercent)) ? null : changePercent,
-    asOf: asOf || null, fetchedAt: new Date().toISOString()
+    asOf: asOf || null, fetchedAt: askedAt()
   };
   if (source) cache.quotes[key].source = source; // BTC only: "CoinGecko" or "Coinbase"
 }
@@ -1688,6 +1692,10 @@ function costOdd(t) {
   if (Math.abs(r * 1e5 - Math.round(r * 1e5)) > 1e-3) return true;
   return (r < 1.13 || r > 1.63) && !(q && priceRatio(r, q.price) < 1.1);
 }
+/* A fund trade and its saved figures, as one text. Export writes it beside them
+   (lockFor), so an import can tell when either was changed in the file: the figures
+   are then worked out again. costOdd is for files without it. */
+function lockKey(t) { return [t.ticker, t.side, t.shares, t.price, t.tradedOn, t.btcQty, t.costUsd, t.usdCad].join("|"); }
 function oddLock(t) { return t.side === "buy" && t.ticker !== "BTC" && t.btcQty != null && t.lockSource !== "manual" && !ratioUsual(t.ticker, t.btcQty / t.shares); }
 // A price gap counts the same either way: the larger price over the smaller.
 function priceRatio(price, ref) { return Math.max(price, ref) / Math.min(price, ref); }
@@ -2563,7 +2571,7 @@ function tradeFieldProblem(ticker, shares, price, date) {
 // Under ms ago. A time ahead of the clock (it was set back) is not "just now".
 function justNow(at, ms) { var d = Date.now() - at; return d >= 0 && d < ms; }
 var CONFIRM_ARM_MS = 450; // a confirm button ignores clicks this soon after it appears (double-click safety)
-/* After Save changes, Cancel, Delete, a move or Apply the page moves: the second tap of a double
+/* After Edit trade, Add trade, Save changes, Cancel, Delete, a move or Apply the page moves: the second tap of a double
    tap, in the same place, would press whatever is there now. It is ignored. */
 var lastTap = null, movedBy = null, pageMovedAt = 0;
 function pageMoved() { pageMovedAt = Date.now(); movedBy = lastTap; }
@@ -2767,7 +2775,7 @@ function renderMarket() {
   $("refreshBtn").disabled = feedState.refreshing;
   if (!feedState.refreshing && typeof refreshFocus !== "undefined" && refreshFocus) {
     refreshFocus = false;
-    if (!document.activeElement || document.activeElement === document.body) $("refreshBtn").focus();
+    if (!document.activeElement || document.activeElement === document.body) $("refreshBtn").focus({ preventScroll: true });
   }
   $("refreshBtn").textContent = feedState.refreshing ? "Refreshing…" : "\u21BB Refresh";
   var btcQs = cache.quotes.BTC;
@@ -3064,7 +3072,8 @@ function renderForm(hasTx) {
   if (!formState.open) {
     lastFormHtml = null;
     wrap.innerHTML = "<button type=\"button\" class=\"btn-accent\" id=\"openFormBtn\" style=\"width:100%;font-size:16px;padding:14px\">+ Add trade</button>";
-    $("openFormBtn").addEventListener("click", function () { 
+    $("openFormBtn").addEventListener("click", function () {
+      pageMoved();
       formState.open = true;
       // A trade typed before Close comes back whole, its account included.
       if (!formState.draft) { formState.account = defaultAccount(formState.ticker); formState.accountPicked = false; }
@@ -3374,6 +3383,7 @@ function editingNow() { return formState.edit && formState.edit.mode === mode ? 
 function openTradeEdit(id) {
   var tx = findTx(id);
   if (!tx) return;
+  pageMoved();
   var cur = editingNow(), open = cur ? findTx(cur.id) : null, d = formState.draft;
   // Pressed again for the trade already in the form: back to it, as typed.
   if (open && open.id === tx.id && tradeKey(tx) === cur.key) { closeRowMenus(); render(); showAndFocus($("txForm"), $("formH"), "start"); return; }
@@ -3704,7 +3714,12 @@ function renderTxs(data) {
   lastTxsHtml = h;
   var typing = document.activeElement && document.activeElement.id === "meInput" ? document.activeElement : null;
   var caret = typing ? [typing.selectionStart, typing.selectionEnd] : null;
+  // Any other control in use gets the focus back too, as in Holdings.
+  var used = !typing && list.contains(document.activeElement) ? [].filter.call(document.activeElement.attributes, function (x) { return x.name.indexOf("data-") === 0; })[0] : null;
+  var onMore = !used && document.activeElement === $("histMoreBtn");
   list.innerHTML = h;
+  var again = used ? list.querySelector("[" + used.name + "=\"" + used.value + "\"]") : onMore ? $("histMoreBtn") : null;
+  if (again) again.focus({ preventScroll: true });
   var moreBtn = $("histMoreBtn");
   if (moreBtn) moreBtn.addEventListener("click", function () {
     var had = {};
@@ -3978,7 +3993,9 @@ function shareableFile(text, name, type) {
   }
   return null;
 }
-var shareOpen = false;
+/* The share sheet covers the page, so a tap that reaches Export more than 3 seconds
+   after it opened means it is gone, whether or not it said so. Only the latest one counts. */
+var shareOpen = false, shareAt = 0;
 function saveFile(text, name, type, done) {
   // done(): called once the file is saved (downloaded in a browser, or the
   // share sheet completed); never when the sheet was closed, and never for
@@ -3986,16 +4003,20 @@ function saveFile(text, name, type, done) {
   var homeApp = isHomeScreenApp();
   var finish = function () { if (done) { try { done(); } catch (e) { if (window.console) console.error(e); } } };
   var downloaded = function () { downloadFile(text, name, type); if (!homeApp) finish(); };
-  if (shareOpen) return; // a second tap while the share sheet is open
+  if (shareOpen && justNow(shareAt, 3000)) return; // a second tap while the share sheet opens
   var file = homeApp && typeof File === "function" && navigator.share && navigator.canShare
     ? shareableFile(text, name, type) : null;
   if (!file) { downloaded(); return; }
   var shared;
   try { shared = navigator.share({ files: [file] }); } catch (e) { downloaded(); return; }
-  shareOpen = true;
-  Promise.resolve(shared).then(function () { shareOpen = false; finish(); }, function (e) {
-    shareOpen = false;
-    if (e && (e.name === "AbortError" || e.name === "InvalidStateError")) return;
+  shareOpen = true; importError(null);
+  var before = shareAt, mine = shareAt = Date.now();
+  Promise.resolve(shared).then(function () { if (shareAt !== mine) return; shareOpen = false; importError(null); finish(); }, function (e) {
+    if (shareAt !== mine) return;
+    shareOpen = false; importError(null);
+    if (e && e.name === "AbortError") return;
+    // Refused because the sheet before is still open: that one counts again.
+    if (e && e.name === "InvalidStateError") { shareOpen = true; shareAt = before; importError("The last export is still open. Close the app fully, open it and press Export again."); $("importError").scrollIntoView({ block: "nearest" }); return; }
     downloaded();
   });
 }
@@ -4282,6 +4303,7 @@ $("exportBtn").addEventListener("click", function () {
         if (t.lockSource === "prevClose" && t.lockFrom) row.lockFrom = t.lockFrom;
       }
       if (sellRateOk(t)) row.usdCad = t.usdCad;
+      if (t.ticker !== "BTC" && (row.btcQty != null || row.usdCad != null)) row.lockFor = lockKey(row);
       return row;
     })
   };
@@ -4339,7 +4361,11 @@ $("importFile").addEventListener("change", function () {
     var cleaned = [], warnings = [], WARNINGS_SHOWN = 10, relocked = false;
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i] || {};
-      var bad = null;
+      var bad = null, lockGone = r.lockFor != null && r.lockFor !== lockKey(r), wasManual = r.lockSource === "manual";
+      if (lockGone) {
+        r = Object.assign({}, r);
+        ["btcQty", "costUsd", "impliedBtcPrice", "lockSource", "lockFrom", "usdCad"].forEach(function (k) { delete r[k]; });
+      }
       if (r.ticker !== "IBIT" && r.ticker !== "FBTC" && r.ticker !== "BTC") bad = "ticker must be IBIT, FBTC or BTC";
       else if (r.side !== "buy" && r.side !== "sell") bad = "side must be buy or sell";
       else if (typeof r.shares !== "number" || !(r.shares > 0)) bad = "shares must be a number greater than zero";
@@ -4383,7 +4409,11 @@ $("importFile").addEventListener("change", function () {
         if (r.lockSource === "manual") cleanedRow.impliedBtcPrice = r.costUsd / r.btcQty;
       }
       if (r.usdCad != null) cleanedRow.usdCad = r.usdCad;
-      if (costOdd(cleanedRow)) {
+      if (lockGone && (r.side === "buy" ? r.ticker !== "BTC" : r.ticker === "FBTC")) {
+        warnings.push("Row " + (i + 1) + " was changed in the file, so its " + (r.side === "buy" ? "BTC is worked out again from " : "USD/CAD is looked up again for ") + dateText(r.tradedOn) + "." + (wasManual && r.side === "buy" ? " The BTC you had set is dropped." : ""));
+        relocked = true;
+      }
+      if (r.lockFor == null && costOdd(cleanedRow)) {
         warnings.push("Row " + (i + 1) + "'s saved cost doesn't fit its shares and price, so its BTC is worked out again from " + dateText(r.tradedOn) + "." + (r.lockSource === "manual" ? " The BTC you had set is dropped." : ""));
         relocked = true;
         ["btcQty", "costUsd", "impliedBtcPrice", "lockSource", "lockFrom"].forEach(function (k) { delete cleanedRow[k]; });
@@ -4681,7 +4711,7 @@ document.addEventListener("visibilitychange", function () {
     if (t > newest) newest = t;
   });
   // A refresh from before the page was put away may only be waiting to fail: one more follows it.
-  if (feedState.refreshing && (hiddenAt >= feedState.startedAt || Date.now() - feedState.startedAt > 20000)) { feedState.again = true; return; }
+  if (feedState.refreshing && (hiddenAt >= feedState.startedAt || Date.now() - feedState.startedAt > 20000)) { feedState.again = true; render(); return; }
   // Prices under 5 minutes old are left alone, unless one failed and its last try is half a minute old.
   var failed = Object.keys(feedState.failed).some(function (k) { return feedState.failed[k]; });
   if (Date.now() - newest <= REFRESH_MS && !(failed && Date.now() - feedState.startedAt > 30000)) return;

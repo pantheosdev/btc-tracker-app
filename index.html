@@ -578,7 +578,7 @@
   </main>
 
   <!-- When this build was published, Toronto time: set by site/publish.sh, never by the page. -->
-  <footer class="small dim" style="margin-top:24px;line-height:1.6"><p id="appUpdated" style="margin:0 0 4px">App updated Dec 29, 12:07 a.m.</p><p style="margin:0">Powered by <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">CoinGecko</a>. Also Coinbase, Bitstamp, TradingView, CNBC, Yahoo&nbsp;Finance. USD/CAD: Frankfurter&nbsp;(ECB). Not financial advice.</p></footer>
+  <footer class="small dim" style="margin-top:24px;line-height:1.6"><p id="appUpdated" style="margin:0 0 4px">App updated Dec 30, 4:53 p.m.</p><p style="margin:0">Powered by <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">CoinGecko</a>. Also Coinbase, Bitstamp, TradingView, CNBC, Yahoo&nbsp;Finance. USD/CAD: Frankfurter&nbsp;(ECB). Not financial advice.</p></footer>
 </div>
 <script>
 "use strict";
@@ -683,6 +683,7 @@ function saveJson(key, value, background) {
   if (ok && typeof formState !== "undefined" && formState && formState.saveBad === key) formState.saveBad = null;
   if (ok && key === LS.real && $("clearDone").className === "error") { $("clearDone").className = "small"; $("clearDone").style.display = "none"; }
   if (ok && isLedgerKey(key)) { lastSeenRaw[key] = text; if (!background) saveConflictNotice = false; }
+  if (ok && isLedgerKey(key) && tradeIssue) { tradeIssue = tradesToCheck(); showStorageBanner(); }
   if (ok && key === LS.mode) modeRawSeen = text;
   if (ok && key === LS.real && !background) askToKeepStorage();
   if (key !== LS.cache) {
@@ -769,7 +770,7 @@ function byTradeOrder(a, b) { return (a.tradedOn < b.tradedOn ? -1 : a.tradedOn 
    entries are dropped, the app still renders, and storageIssue tells
    the recovery banner what happened so the user can reset in-app
    instead of clearing site data by hand. */
-var storageIssue = null;
+var storageIssue = null, tradeIssue = null; // tradeIssue: trades worth a look; worked out again at each save
 function noteIssue(msg) {
   // Each message once: another tab's saves reload the ledgers here, which
   // would otherwise repeat the same sentence on every save.
@@ -867,6 +868,27 @@ function isValidTxRow(r) {
   if (r.account != null && ACCOUNT_LIST.indexOf(r.account) < 0) return false;
   return true;
 }
+/* What is odd about saved trades that are kept as they are, or null: one dated after
+   today in New York (a wrong computer clock must never drop real trades), one outside
+   the form's limits, a sell its buys don't cover. */
+function tradesToCheck() {
+  var out = [], say = function (x) { if (out.indexOf(x) < 0) out.push(x); };
+  [["your ledger", realTxs], ["the demo ledger", demoTxs]].forEach(function (pair) {
+    var list = pair[1] || [], nyNow = nyToday(), outside = [], outsideN = 0;
+    var future = list.filter(function (r) { return r.tradedOn > nyNow; }).length;
+    list.forEach(function (r) { var w = formLimitsText(r); if (w) { outsideN++; if (outside.indexOf(w) < 0) outside.push(w); } });
+    if (future) say(future + " saved trade" + (future === 1 ? " is" : "s are") + " dated after today in New York. " + (future === 1 ? "It was" : "They were") + " kept — check the date, or this device's clock.");
+    if (outsideN) say(outsideN + " saved trade" + (outsideN === 1 ? " is" : "s are") + " outside the form's limits (" + outside.join(", ") + "). " + (outsideN === 1 ? "It was" : "They were") + " kept — check " + (outsideN === 1 ? "it" : "them") + ".");
+    try { assertAllGroupsFunded(list.slice().sort(function (a, b) { return a.id - b.id; })); }
+    catch (e) {
+      var why = String(e.message), lead = "That sell isn't covered: ";
+      var whose = e.account ? "A saved " + e.account + " sell in " : "A saved sell in ";
+      say(why.indexOf(lead) === 0 ? whose + pair[0] + " isn't covered: " + why.slice(lead.length) + " Delete or retag that sell."
+        : whose + pair[0] + " isn't covered by the buys before it — " + why + " Delete or retag that sell.");
+    }
+  });
+  return out.length ? out.join(" ") : null;
+}
 function loadLedger(key) {
   var raw = null;
   try { raw = localStorage.getItem(key); } catch (e) { unreadKeys[key] = true; return null; }
@@ -889,7 +911,7 @@ function loadLedger(key) {
   // duplicate does (ID_MAX + 1 sends it there).
   v.forEach(function (r) { if (r && typeof r === "object" && !Array.isArray(r) && (typeof r.id !== "number" || !isFinite(r.id))) r.id = ID_MAX + 1; });
   var good = v.filter(isValidTxRow);
-  var repaired = 0, tidied = 0, renumbered = 0, future = 0;
+  var repaired = 0, tidied = 0, renumbered = 0;
   good.forEach(function (r) { var res = normalizeLock(r); if (res === "repaired") repaired++; else if (res === "tidied") tidied++; });
   // Two rows sharing an id would be deleted, moved and edited together,
   // and past ID_MAX an id can stop being exact: those rows get fresh ids
@@ -907,13 +929,6 @@ function loadLedger(key) {
   // every trade is renumbered 1, 2, 3 … in the order it is counted.
   if (top > ID_MAX / 2) good.slice().sort(byTradeOrder).forEach(function (r, i) { r.id = i + 1; });
   good.forEach(function (r, i) { if (r.id !== was[i]) renumbered++; });
-  // A trade dated after today in New York is kept (a wrong computer
-  // clock must never drop real trades) but named in the banner.
-  var nyNow = nyToday();
-  good.forEach(function (r) { if (r.tradedOn > nyNow) future++; });
-  var outside = [];
-  good.forEach(function (r) { var w = formLimitsText(r); if (w && outside.indexOf(w) < 0) outside.push(w); });
-  var outsideN = good.filter(function (r) { return formLimitsText(r); }).length;
   if (good.length !== v.length) {
     noteIssue((v.length - good.length) + " damaged saved trade" + (v.length - good.length === 1 ? " was" : "s were") + " dropped.");
   }
@@ -925,12 +940,6 @@ function loadLedger(key) {
   }
   if (renumbered) {
     noteIssue(renumbered + " saved trade" + (renumbered === 1 ? " had an id" : "s had ids") + " that another trade also had, or too large to use or not a number; " + (renumbered === 1 ? "it was" : "they were") + " given a new id so each can be edited or deleted on its own.");
-  }
-  if (future) {
-    noteIssue(future + " saved trade" + (future === 1 ? " is" : "s are") + " dated after today in New York. " + (future === 1 ? "It was" : "They were") + " kept — check the date, or this device's clock.");
-  }
-  if (outsideN) {
-    noteIssue(outsideN + " saved trade" + (outsideN === 1 ? " is" : "s are") + " outside the form's limits (" + outside.join(", ") + "). " + (outsideN === 1 ? "It was" : "They were") + " kept — check " + (outsideN === 1 ? "it" : "them") + ".");
   }
   if (good.length !== v.length || repaired || tidied || renumbered) keepDamaged(key, raw);
   noteIds(key, good);
@@ -1319,7 +1328,7 @@ function etfQuoteStale(ticker, asOf) {
     if (trading && (d < now.date || now.minutes >= closeMinOf(ticker, d))) break;
     d = isoShift(d, -1);
   }
-  return t < nyCloseMs(d, ticker) - (closeMinOf(ticker, d) - MARKET_OPEN_MIN) * 60000;
+  return t < nyOpenMs(d, ticker);
 }
 
 /* A fund's price and BTC's from different times (the fund's exchange is
@@ -1366,18 +1375,45 @@ function askedAt() { return new Date(feedState.refreshing && feedState.startedAt
 var NEAR_PRICE = 1.05, SAME_PRICE = 0.011, SAME_CLOSE_MS = 300000; // five minutes
 function lastOfSession(key, t, ms) { return t >= nyCloseMs(nyParts(t).date, key) - ms; }
 function heldStands(key, held, tHeld, price, tNew) {
-  if (isNaN(tNew) || priceRatio(price, held.price) > NEAR_PRICE) return false;
-  if (key === "USDCAD") return tHeld - tNew <= 4 * 864e5 && !isFxStale(held);
+  if (isNaN(tNew)) return false;
+  var near = priceRatio(price, held.price) <= NEAR_PRICE;
+  if (key === "USDCAD") return near && tHeld - tNew <= 4 * 864e5 && !isFxStale(held);
   if (key !== "BTC") tHeld = fundTime(key, held.asOf); // after the close its time goes on, its price doesn't
-  if (tHeld - tNew > BTC_OLD_MS) return false;
+  // Today's price is held, and one of the feed's servers still gives the last close, however far from it.
+  if (key !== "BTC" && tHeld >= nyOpenMs(nyToday(), key) && tNew < nyOpenMs(nyToday(), key) && lastSession(key, new Date(tNew).toISOString())) return Date.now() - tHeld < BTC_OLD_MS;
+  if (!near || tHeld - tNew > BTC_OLD_MS) return false;
   if (Date.now() - tHeld < BTC_OLD_MS) return true;
   var now = nyParts(Date.now()), begun = !isWeekend(now.date) && knownNonTradingWeekday(key, now.date) !== true && now.minutes >= MARKET_OPEN_MIN + 60;
   return key !== "BTC" && lastOfSession(key, tHeld, LAST_TRADE_MS) && !etfQuoteStale(key, held.asOf) && !(begun && nyParts(tHeld).date !== now.date) && Math.abs(price - held.price) < SAME_PRICE;
+}
+/* At the opening TradingView gives the new session's price under an old time (seen on
+   2026-12-30, 9:48 to 9:56 am: IBIT's from before 9:30, FBTC's still the day before's
+   3:59 pm). It is dated 9:30, or it would pass for the last close. Told from that close,
+   which some of its servers still give, by the previous close its % change starts from:
+   another one than in a price held from the last session, the same as in one held from
+   today; with no such price held, by the hour. */
+function nyOpenMs(iso, ticker) { return nyCloseMs(iso, ticker) - (closeMinOf(ticker, iso) - MARKET_OPEN_MIN) * 60000; }
+function lastSession(key, asOf) { // is it from the trading day before today
+  var shut = function (d) { return isWeekend(d) || knownNonTradingWeekday(key, d) === true; }, last = isoShift(nyToday(), -1);
+  while (shut(last)) last = isoShift(last, -1);
+  return !shut(nyToday()) && nyParts(fundTime(key, asOf)).date === last;
+}
+function openingTime(key, price, changePercent, asOf) {
+  if (key === "BTC" || !TICKERS[key] || isNaN(quoteMs(asOf))) return asOf;
+  var open = nyOpenMs(nyToday(), key), held = cache.quotes[key], today = !!held && quoteMs(held.asOf) >= open;
+  if (Date.now() < open || Date.now() >= open + 60 * 60000 || quoteMs(asOf) >= open || !lastSession(key, asOf)) return asOf; // an hour on, the feed is behind
+  var base = function (p, c) { return typeof c === "number" && isFinite(c) ? p / (1 + c / 100) : NaN; };
+  var was = held && (today || lastSession(key, held.asOf)) ? base(held.price, held.changePercent) : NaN, is = base(price, changePercent), same = Math.abs(is - was) < 0.005;
+  var todays = isNaN(was) || isNaN(is) ? !today && Date.now() >= open + 20 * 60000
+    : today ? same || Math.abs(is - held.price) < Math.abs(was - price) // today's price starts from the last close
+    : !same && !(Math.abs(was - price) < SAME_PRICE && Math.abs(is - held.price) >= SAME_PRICE); // or the held one is today's, and this is that close
+  return todays ? new Date(open).toISOString() : asOf;
 }
 function storeQuote(key, price, currency, changePercent, asOf, source, agreed) {
   // A missing, zero, negative or non-numeric price is a failed fetch: it
   // never replaces a good quote, and the feed is flagged as failed.
   if (typeof price !== "number" || !isFinite(price) || !(price > 0) || price > HARD_MAX) throw new Error("bad " + key + " price");
+  asOf = openingTime(key, price, changePercent, asOf);
   // Nor does an answer older than the quote already held, or an undated
   // one when the held quote is dated (a lagging or cached answer): the
   // newer quote stays, flagged stale once it is old.
@@ -1497,6 +1533,19 @@ function fetchEtfLive(symbol, key, btcIn) {
   });
 }
 
+/* A finger is on the page: a drawing for prices that came in waits for its tap, 3 seconds
+   at most (0.3 once it is lifted). Safari gives no tap to a button replaced under it. */
+var PRESS_MS = 3000, pressedAt = 0, drawTimer = null;
+window.addEventListener("pointerdown", function () { pressedAt = Date.now(); }, true);
+window.addEventListener("pointerup", function () { if (pressedAt) pressedAt = Date.now() - PRESS_MS + 300; }, true);
+["click", "pointercancel"].forEach(function (n) { window.addEventListener(n, function () { pressedAt = 0; }); });
+/* A refresh cut off while the app was away says nothing about the prices: no mark, and no
+   buy locks from the older ones either, until the next refresh ends. */
+function cutOff() { feedState.failed = {}; feedState.lastError = null; feedState.cut = true; }
+function drawPrices() {
+  if (!justNow(pressedAt, PRESS_MS)) { try { render(); } catch (e) { if (window.console) console.error(e); } }
+  else if (!drawTimer) drawTimer = setTimeout(function () { drawTimer = null; drawPrices(); }, 100);
+}
 function refreshAll() {
   if (feedState.refreshing) return Promise.resolve();
   retrySaves();
@@ -1513,12 +1562,14 @@ function refreshAll() {
     fetchEtfLive("FBTC.TO", "FBTC", btcIn).catch(function (e) { return e; })
   ].map(function (job, i) {
     return job.then(function (r) {
-      feedState.failed[keys[i]] = r instanceof Error;
-      try { render(); } catch (e) { if (window.console) console.error(e); }
+      feedState.failed[keys[i]] = r instanceof Error && !feedState.again;
+      drawPrices();
       return r;
     });
   });
   return Promise.all(jobs).then(function (results) {
+    if (feedState.again) { cutOff(); persistCache(); return; }
+    feedState.cut = false;
     ["BTC", "USDCAD", "IBIT", "FBTC"].forEach(function (k, i) { feedState.failed[k] = results[i] instanceof Error; });
     var failed = results.filter(function (r) { return r instanceof Error; }).length;
     feedState.lastError = failed === 4
@@ -1530,9 +1581,9 @@ function refreshAll() {
     if (window.console) console.error(e);
   }).then(function () {
     // Always: a failure above must not leave the page on "Refreshing…".
-    feedState.refreshing = false;
-    render();
+    feedState.refreshing = false; feedState.endedAt = Date.now();
     if (feedState.again) return refreshAll();
+    drawPrices();
   });
 }
 </script>
@@ -1764,7 +1815,7 @@ function liveQuotesInStep(btcQ, etfQ, ticker) {
   if (now - tb > LIVE_LOCK_MAX_AGE_MS || now - te > LIVE_LOCK_MAX_AGE_MS) return false;
   if (Math.abs(tb - te) > LIVE_LOCK_MAX_GAP_MS) return false;
   var fs = (typeof feedState !== "undefined" && feedState) ? feedState.failed : {};
-  return !fs.BTC && !fs[ticker];
+  return !fs.BTC && !fs[ticker] && !feedState.cut;
 }
 
 /* The live lock, used only for a buy dated today while the market is
@@ -1888,6 +1939,10 @@ function quoteCloses(key) {
   if (isNaN(t)) return out;
   var at = nyParts(t), day = at.date, shut = function (d) { return isWeekend(d) || knownNonTradingWeekday(key, d) === true; };
   if (shut(day) || beforeSettled(t)) return out;
+  // Fetched once the next session had begun, it can be that session's price under the old time (see openingTime).
+  var next = isoShift(day, 1);
+  while (shut(next)) next = isoShift(next, 1);
+  if (quoteMs(q.fetchedAt) >= nyOpenMs(next, key)) return out;
   var close = nyCloseMs(day, key);
   if (t >= close - LAST_TRADE_MS && quoteMs(q.fetchedAt) >= close + (CLOSE_FINAL_MIN - MARKET_CLOSE_MIN) * 60000) out[day] = q.price;
   if (typeof q.changePercent === "number" && q.changePercent > -100) {
@@ -2098,11 +2153,12 @@ function finalLabel(ticker, iso) { return isEarlyClose(ticker, iso) ? "2:00\u00a
    day's bar, at most 6 days back. A weekday the calendar says was open
    but with no bar is a close not published yet (or missing): no answer. */
 function resolveBars(bars, iso, ticker) {
-  // A bar dated on a weekend or a holiday (some feeds send a flat one) is not that day's close.
-  if (bars[iso] != null && !isWeekend(iso) && knownNonTradingWeekday(ticker, iso) !== true) return { close: bars[iso], date: iso, nonTrading: false };
+  // A bar dated on a weekend or a holiday (some feeds send a flat one) is not that day's close, nor the previous one.
+  var shut = function (d) { return isWeekend(d) || knownNonTradingWeekday(ticker, d) === true; };
+  if (bars[iso] != null && !shut(iso)) return { close: bars[iso], date: iso, nonTrading: false };
   if (!isWeekend(iso) && knownNonTradingWeekday(ticker, iso) === false) return null;
   var prev = null;
-  Object.keys(bars).forEach(function (d) { if (d < iso && (prev == null || d > prev)) prev = d; });
+  Object.keys(bars).forEach(function (d) { if (d < iso && !shut(d) && (prev == null || d > prev)) prev = d; });
   if (prev == null || (Date.parse(iso + "T00:00:00Z") - Date.parse(prev + "T00:00:00Z")) / 86400000 > 6) return null;
   // The weekdays skipped on the way back must be non-trading too: in a
   // year the list covers, an unlisted weekday between the previous bar
@@ -2187,7 +2243,7 @@ function lockPending() {
     dirty = {}; if (draw) changed = false;
     if (real) saveJson(LS.real, realTxs, true);
     if (demo) saveJson(LS.demo, demoTxs, true);
-    if (draw) render();
+    if (draw) drawPrices();
   }
   var flushing = setInterval(flush, 2000);
   lockRun = Promise.resolve().then(function () {
@@ -2689,6 +2745,7 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw, editId
     lockNote = pl.note;
     lockWarn = !!pl.error;
     if (lock) { candidate.btcQty = lock.btcQty; candidate.costUsd = lock.costUsd; candidate.impliedBtcPrice = lock.impliedBtcPrice; }
+    if (old && old.lockSource === "manual") lockNote = ("The BTC you had set is dropped. " + lockNote).trim();
   }
   var withCand = txs.concat([candidate]);
   var editProblem = old ? sellProblem(all, all.map(function (t) { return t.id === old.id ? candidate : t; }), old.id) : null;
@@ -2719,10 +2776,13 @@ function previewHtml(ticker, account, side, sharesRaw, priceRaw, dateRaw, editId
     cells += stat("Trade total", esc(money(s * p, cur)));
   } else {
     // This sell's own result (at the average on its date); a backdated
-    // sell also changes later sells' results, shown under it.
-    var realized = (b1 ? b1.realizedPnlNative : 0) - (b0 ? b0.realizedPnlNative : 0);
-    var bucket = withCand.filter(function (t) { return t.ticker === ticker && accountOf(t) === accountOf(candidate); }).sort(byTradeOrder), at = bucket.indexOf(candidate);
-    var own = computePositionMath(bucket.slice(0, at + 1)).realizedPnlNative - computePositionMath(bucket.slice(0, at)).realizedPnlNative;
+    // sell also changes later sells' results, shown under it; an edited one, against how it was saved.
+    var ownResult = function (list, tx) {
+      var bucket = list.filter(function (t) { return t.ticker === ticker && accountOf(t) === accountOf(candidate); }).sort(byTradeOrder), at = bucket.indexOf(tx);
+      return at < 0 ? 0 : computePositionMath(bucket.slice(0, at + 1)).realizedPnlNative - computePositionMath(bucket.slice(0, at)).realizedPnlNative;
+    };
+    var own = ownResult(withCand, candidate), saved = old ? bucketPos(buildPortfolio(all)) : b0;
+    var realized = (b1 ? b1.realizedPnlNative : 0) - (saved ? saved.realizedPnlNative : 0) + (old ? ownResult(all, old) : 0);
     cells += stat("Proceeds", esc(money(s * p, cur)));
     cells += stat("Realized", pnlMoneyHtml(own, cur) + (Math.abs(realized - own) >= 0.005 ? "<span class=\"small dim\" style=\"display:block;font-size:11px;margin-top:2px\">later sells " + pnlMoneyHtml(realized - own, cur) + "</span>" : ""));
     cells += stat("New avg cost", held1 > 1e-9 ? esc(money(b1.avgCost, cur)) : "<span class=\"txt\">Position closed</span>");
@@ -3988,13 +4048,13 @@ function showSaveBanner() {
     (isHomeScreenApp() ? "Close the app and open it again." : "Reload the page.");
 }
 function showStorageBanner() {
-  if (!storageIssue) return;
-  var b = $("storageBanner");
+  var b = $("storageBanner"), said = [storageIssue, tradeIssue].filter(Boolean).join(" ");
   if (!b) return;
-  var hasRaw = Object.keys(damagedRaw).length > 0, damaged = hasRaw || /damaged/.test(storageIssue);
+  if (!said) { b.style.display = "none"; return; }
+  var hasRaw = Object.keys(damagedRaw).length > 0, damaged = hasRaw || /damaged/.test(storageIssue || "");
   // Trades only worth a look (a future date, an uncovered sell) are not damage.
   $("storageClearBtn").style.display = damaged ? "" : "none";
-  $("storageBannerText").textContent = !damaged ? "Check your trades. " + storageIssue : "Saved data was damaged. " + storageIssue +
+  $("storageBannerText").textContent = !damaged ? "Check your trades. " + said : "Saved data was damaged. " + said +
     (hasRaw ? (Object.keys(damagedRaw).every(function (k) { return damagedStored[k]; })
       ? " The original text was kept: export it before changing anything to keep a copy."
       : " The original text couldn't be kept (storage full), so only this tab has it: export it now, before closing the tab or changing anything.") : "") +
@@ -4018,7 +4078,7 @@ function forgetSetAside() {
   if (damagedRaw[LS.real] != null) saveJson(LS.real, realTxs, true);
   if (damagedRaw[LS.demo] != null && demoTxs) saveJson(LS.demo, demoTxs, true);
   try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("btcHoldingsStandalone.") === 0 && /\.damaged(\.\d+)?$/.test(k)) localStorage.removeItem(k); }); } catch (e) { /* storage blocked */ }
-  damagedRaw = {}; damagedStored = {}; storageIssue = null;
+  damagedRaw = {}; damagedStored = {}; storageIssue = tradeIssue = null;
   $("storageBanner").style.display = "none";
 }
 /* Saving a file. In the home-screen app on a phone a download link can
@@ -4165,7 +4225,7 @@ function clearAllData() {
     lastSeenRaw[LS.real] = null; lastSeenRaw[LS.demo] = null; modeRawSeen = null;
   } catch (e) { /* storage blocked: memory is still reset below */ }
   realTxs = []; demoTxs = null; mode = "real"; cache = { quotes: {} };
-  storageIssue = null; damagedRaw = {}; unreadKeys = {};
+  storageIssue = tradeIssue = null; damagedRaw = {}; unreadKeys = {};
   histData = { etf: {}, btc: {}, fx: {} }; histInflight = {}; lockStatus = {}; lockCheck = {}; idSeen = {};
   saveFailedKeys = {}; saveConflictNotice = false; showSaveBanner();
   feedState.failed = {}; feedState.lastError = null;
@@ -4540,9 +4600,9 @@ $("importFile").addEventListener("change", function () {
       var fileAt = parsed && !Array.isArray(parsed) && typeof parsed.exportedAt === "string" ? Date.parse(parsed.exportedAt) : NaN;
       if (saved) storeBackup(backupSnapshot(isFinite(fileAt) && fileAt <= Date.now() ? new Date(fileAt).toISOString() : null));
       // The banner described the data just replaced: only set-aside copies remain to mention.
-      storageIssue = null; damagedRaw = {}; damagedStored = {};
+      storageIssue = tradeIssue = null; damagedRaw = {}; damagedStored = {};
       findSetAside();
-      if (storageIssue) showStorageBanner(); else $("storageBanner").style.display = "none";
+      showStorageBanner();
       // Imported buys may carry no lock; lock them from their trade-date
       // prices now (and on each refresh until they can be).
       lockPending();
@@ -4596,21 +4656,10 @@ $("refreshBtn").addEventListener("click", function () { refreshFocus = true; ref
 // Turning the phone changes what fits a table; the fonts can arrive after the first drawing.
 var drawnWidth = window.innerWidth;
 window.addEventListener("resize", function () { if (window.innerWidth !== drawnWidth) { drawnWidth = window.innerWidth; render(); } });
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { render(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawPrices);
 // iOS shows a button's pressed look only on a page that listens for touches.
 document.addEventListener("touchstart", function () {}, { passive: true });
-// Re-check saved ledgers against the sell-funding rule: an uncovered
-// sell is kept (nothing is deleted) but flagged in the recovery banner.
-[["your ledger", realTxs], ["the demo ledger", demoTxs]].forEach(function (pair) {
-  if (!pair[1] || !pair[1].length) return;
-  try { assertAllGroupsFunded(pair[1].slice().sort(function (a, b) { return a.id - b.id; })); }
-  catch (e) {
-    var why = String(e.message), lead = "That sell isn't covered: ";
-    var whose = e.account ? "A saved " + e.account + " sell in " : "A saved sell in ";
-    noteIssue(why.indexOf(lead) === 0 ? whose + pair[0] + " isn't covered: " + why.slice(lead.length) + " Delete or retag that sell."
-      : whose + pair[0] + " isn't covered by the buys before it — " + why + " Delete or retag that sell.");
-  }
-});
+tradeIssue = tradesToCheck();
 /* The banner's buttons are bound once, here. showStorageBanner runs
    again after every save in another tab; binding them there added a
    handler per run, so one click downloaded the file several times. */
@@ -4725,7 +4774,8 @@ function applyStorageChange(key, newValue) {
     else if (!edRow || tradeKey(edRow) !== formState.edit.key) { formState.formError = EDIT_CHANGED; formState.errorField = null; }
   }
   if (modeChanged) clearPendingImport();
-  if (ev.key == null || (ev.newValue == null && ev.key === LS.real)) { storageIssue = null; damagedRaw = {}; $("storageBanner").style.display = "none"; }
+  if (ev.key == null || (ev.newValue == null && ev.key === LS.real)) { storageIssue = null; damagedRaw = {}; }
+  tradeIssue = tradesToCheck();
   render();
   showStorageBanner();
   showSaveBanner();
@@ -4773,6 +4823,8 @@ document.addEventListener("visibilitychange", function () {
   });
   // A refresh from before the page was put away may only be waiting to fail: one more follows it.
   if (feedState.refreshing && (hiddenAt >= feedState.startedAt || Date.now() - feedState.startedAt > 20000)) { feedState.again = true; render(); return; }
+  // Or it ended while away, before the page was told that it is back.
+  if (hiddenAt && hiddenAt >= feedState.startedAt && feedState.endedAt >= hiddenAt && Object.keys(feedState.failed).some(function (k) { return feedState.failed[k]; })) { cutOff(); refreshAll(); return; }
   // Prices under 5 minutes old are left alone, unless one failed and its last try is half a minute old.
   var failed = Object.keys(feedState.failed).some(function (k) { return feedState.failed[k]; });
   if (Date.now() - newest <= REFRESH_MS && !(failed && Date.now() - feedState.startedAt > 30000)) return;
